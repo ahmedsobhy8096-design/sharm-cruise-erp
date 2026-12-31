@@ -40,7 +40,6 @@ jobs:
           test -f "$PACKAGE/database/SHARM_CRUISE_whatsapp_inbox_migration_v1.sql"
           test -f "$PACKAGE/docs/SHARM_CRUISE_api_contract_v1.yaml"
           test -f "$PACKAGE/docs/SHARM_CRUISE_ERP_V2_NOTES.md"
-          cp "$PACKAGE/index.html" ./index.html
           mkdir -p database docs
           cp "$PACKAGE"/database/*.sql database/
           cp "$PACKAGE"/docs/* docs/
@@ -68,7 +67,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html README.md database docs
+          git add README.md database docs
           if git diff --cached --quiet; then
             echo "No extracted source changes."
             exit 0
