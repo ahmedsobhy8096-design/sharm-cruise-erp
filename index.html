@@ -152,7 +152,8 @@ function wireRemoteForms(){
  const ex=document.getElementById('expenseForm');
  if(ex)ex.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('تسجيل المصروف يحتاج اعتماد المدير');return;}const x=Object.fromEntries(new FormData(ex));try{const res=await sb.from('operational_expenses').insert({expense_type:x.category||x.item,amount:Number(x.amount),currency:'EGP',paid_to:x.item,expense_date:new Date().toISOString().slice(0,10),created_by:currentUser.id,notes:x.trip||null}).select('id').single();if(res.error)throw res.error;await refreshRemote();toast('تم حفظ المصروف في قاعدة البيانات');}catch(err){toast('تعذر حفظ المصروف: '+(err.message||err));}};
 }
-\nfunction escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
+
+function escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
 function parseIntakeText(text){
  const t=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
  const lines=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
