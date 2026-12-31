@@ -152,12 +152,10 @@ function wireRemoteForms(){
  const ex=document.getElementById('expenseForm');
  if(ex)ex.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('تسجيل المصروف يحتاج اعتماد المدير');return;}const x=Object.fromEntries(new FormData(ex));try{const res=await sb.from('operational_expenses').insert({expense_type:x.category||x.item,amount:Number(x.amount),currency:'EGP',paid_to:x.item,expense_date:new Date().toISOString().slice(0,10),created_by:currentUser.id,notes:x.trip||null}).select('id').single();if(res.error)throw res.error;await refreshRemote();toast('تم حفظ المصروف في قاعدة البيانات');}catch(err){toast('تعذر حفظ المصروف: '+(err.message||err));}};
 }
-
-function escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
+\nfunction escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
 function parseIntakeText(text){
  const t=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
- const lines=t.split(/
-+/).map(x=>x.trim()).filter(Boolean);
+ const lines=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
  const date=(t.match(/(?:يوم\s*)?(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d{2}-\d{2})/)||[])[1]||'';
  let iso='';if(date){if(date.includes('-')&&date.indexOf('-')===4)iso=date;else{const [d,m,y]=date.split(/[\/.-]/);iso=`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;}}
  const bx=(t.match(/\bBX\s*[:x-]?\s*(\d+)/i)||[])[1];
@@ -173,8 +171,7 @@ function parseIntakeText(text){
  return {date:iso,pax:pax?Number(pax):null,hotel:hotelLine.replace(/^(hotel|فندق)\s*[:：]?\s*/i,''),room,phone,pickup,amount:amount[1]?Number(amount[1]):0,currency:/USD|دولار/i.test(amount[2]||'')?'USD':/EUR|يورو/i.test(amount[2]||'')?'EUR':/GBP/i.test(amount[2]||'')?'GBP':'EGP',office:officeLine.replace(/^(باسم|office\s*:|المكتب\s*:)/i,'').trim(),collectionNote,tripType,raw:text};
 }
 function createCaseFromMessage(messageId){const m=db.inboxMessages.find(x=>x.id===messageId);if(!m)return;const x=parseIntakeText(m.text);let c={id:String(db.nextCaseId++),status:'collecting',messages:[m.id],date:x.date,office:x.office,hotel:x.hotel,pax:x.pax,adult:0,child:0,infant:0,room:x.room,phone:x.phone,pickup:x.pickup,amount:x.amount,currency:x.currency,collectionNote:x.collectionNote,tripType:x.tripType,rawSummary:m.text,extractionData:x};db.intakeCases.push(c);m.caseId=c.id;save();render();toast('اتعملت حالة واتس واتملأت البيانات اللي اتعرفت؛ راجع الباقي');}
-function createCaseFromSelectedMessages(){const ids=[...document.querySelectorAll('.inbox-pick:checked')].map(x=>x.value);if(!ids.length){toast('اختار رسالتين أو أكثر من نفس الحجز');return;}const selected=ids.map(id=>db.inboxMessages.find(m=>m.id===id)).filter(Boolean);if(selected.some(m=>m.caseId)){toast('فيه رسالة مرتبطة بالفعل؛ راجعها قبل التجميع');return;}const combined=selected.map(m=>m.text).join('
-');const x=parseIntakeText(combined);const c={id:String(db.nextCaseId++),status:'needs_review',messages:selected.map(m=>m.id),date:x.date,office:x.office,hotel:x.hotel,pax:x.pax,adult:0,child:0,infant:0,room:x.room,phone:x.phone,pickup:x.pickup,amount:x.amount,currency:x.currency,collectionNote:x.collectionNote,tripType:x.tripType,rawSummary:combined,extractionData:x,createdAt:new Date().toISOString()};db.intakeCases.push(c);selected.forEach(m=>{m.caseId=c.id;});save();render();toast('اتجمعت '+selected.length+' رسائل في حالة واحدة؛ راجع البيانات');}
+function createCaseFromSelectedMessages(){const ids=[...document.querySelectorAll('.inbox-pick:checked')].map(x=>x.value);if(!ids.length){toast('اختار رسالتين أو أكثر من نفس الحجز');return;}const selected=ids.map(id=>db.inboxMessages.find(m=>m.id===id)).filter(Boolean);if(selected.some(m=>m.caseId)){toast('فيه رسالة مرتبطة بالفعل؛ راجعها قبل التجميع');return;}const combined=selected.map(m=>m.text).join('\n');const x=parseIntakeText(combined);const c={id:String(db.nextCaseId++),status:'needs_review',messages:selected.map(m=>m.id),date:x.date,office:x.office,hotel:x.hotel,pax:x.pax,adult:0,child:0,infant:0,room:x.room,phone:x.phone,pickup:x.pickup,amount:x.amount,currency:x.currency,collectionNote:x.collectionNote,tripType:x.tripType,rawSummary:combined,extractionData:x,createdAt:new Date().toISOString()};db.intakeCases.push(c);selected.forEach(m=>{m.caseId=c.id;});save();render();toast('اتجمعت '+selected.length+' رسائل في حالة واحدة؛ راجع البيانات');}
 function attachMessageToCase(messageId,caseId){const m=db.inboxMessages.find(x=>x.id===messageId),c=db.intakeCases.find(x=>x.id===caseId);if(!m||!c)return;if(m.caseId){toast('الرسالة مرتبطة بالفعل بحالة؛ افصلها من سجل المراجعة أولاً');return;}m.caseId=c.id;c.messages=c.messages||[];if(!c.messages.includes(m.id))c.messages.push(m.id);c.status='needs_review';c.linkHistory=c.linkHistory||[];c.linkHistory.push({action:'manual_attach',at:new Date().toISOString(),messageId:m.id});save();render();toast('اتربطت الرسالة بالحالة للمراجعة');}
 function saveIntakeCase(id){const c=db.intakeCases.find(x=>x.id===id);if(!c)return;const val=k=>document.querySelector(`[name="${k}_${id}"]`)?.value??'';c.date=val('date');c.office=val('office');c.hotel=val('hotel');c.pax=val('pax')===''?null:Number(val('pax'));c.adult=Number(val('adult')||0);c.child=Number(val('child')||0);c.infant=Number(val('infant')||0);c.room=val('room');c.phone=val('phone');c.pickup=val('pickup');c.amount=Number(val('amount')||0);c.currency=document.getElementById('currency_'+id)?.value||'EGP';c.status='ready_for_review';save();render();toast('تم حفظ بيانات الحالة');}
 function approveIntakeCase(id){const c=db.intakeCases.find(x=>x.id===id);if(!c||c.status==='linked')return;saveIntakeCase(id);const fresh=db.intakeCases.find(x=>x.id===id);if(!fresh.office||!fresh.hotel||!fresh.date||fresh.pax===null||fresh.pax<1){toast('أكمل التاريخ والمكتب والفندق والعدد قبل الاعتماد');return;}if(fresh.adult+fresh.child+fresh.infant>0&&fresh.adult+fresh.child+fresh.infant!==fresh.pax){toast('راجع إجمالي BX مع تقسيم Adult/Child/Infant');return;}const booking={id:'SC-'+Date.now().toString().slice(-7),office:fresh.office,hotel:fresh.hotel,adult:fresh.adult,child:fresh.child,infant:fresh.infant,paxTotal:fresh.pax,boat:'',status:'مؤكد',date:fresh.date,price:0,phone:fresh.phone,language:'en',pickupTime:fresh.pickup,sourceCaseId:fresh.id};db.bookings.push(booking);fresh.status='linked';fresh.bookingId=booking.id;fresh.reviewedAt=new Date().toISOString();save();render();toast('تم إنشاء '+booking.id+' وربطه بحالة الوارد');}
@@ -197,22 +194,10 @@ function openWhatsApp(bookingId){
  const hotel=b.hotel||'';
  const pickup=b.pickupTime||'';
  const templates={
-  ar:`مرحبًا، نذكّركم برحلة SHARM CRUISE.
-الفندق: ${hotel}
-موعد الاستقبال: ${pickup}
-يرجى التواجد في بهو الفندق قبل الموعد بخمس دقائق. نتمنى لكم رحلة سعيدة.`,
-  en:`Hello, this is a reminder for your SHARM CRUISE dinner cruise.
-Hotel: ${hotel}
-Pickup time: ${pickup}
-Please be in the hotel lobby 5 minutes before pickup. We look forward to welcoming you.`,
-  ru:`Здравствуйте! Напоминаем о вашей вечерней прогулке SHARM CRUISE.
-Отель: ${hotel}
-Время трансфера: ${pickup}
-Пожалуйста, будьте в холле отеля за 5 минут до подачи автомобиля. Хорошей поездки!`,
-  it:`Buongiorno, questo è un promemoria per la vostra cena in crociera SHARM CRUISE.
-Hotel: ${hotel}
-Orario di prelievo: ${pickup}
-Vi preghiamo di essere nella hall 5 minuti prima dell'orario previsto. Vi aspettiamo a bordo!`
+  ar:`مرحبًا، نذكّركم برحلة SHARM CRUISE.\nالفندق: ${hotel}\nموعد الاستقبال: ${pickup}\nيرجى التواجد في بهو الفندق قبل الموعد بخمس دقائق. نتمنى لكم رحلة سعيدة.`,
+  en:`Hello, this is a reminder for your SHARM CRUISE dinner cruise.\nHotel: ${hotel}\nPickup time: ${pickup}\nPlease be in the hotel lobby 5 minutes before pickup. We look forward to welcoming you.`,
+  ru:`Здравствуйте! Напоминаем о вашей вечерней прогулке SHARM CRUISE.\nОтель: ${hotel}\nВремя трансфера: ${pickup}\nПожалуйста, будьте в холле отеля за 5 минут до подачи автомобиля. Хорошей поездки!`,
+  it:`Buongiorno, questo è un promemoria per la vostra cena in crociera SHARM CRUISE.\nHotel: ${hotel}\nOrario di prelievo: ${pickup}\nVi preghiamo di essere nella hall 5 minuti prima dell'orario previsto. Vi aspettiamo a bordo!`
  };
  const phone=(b.phone||'').replace(/[^0-9]/g,'');
  if(!phone){toast('لا يوجد رقم هاتف صالح للحجز');return}
@@ -237,8 +222,7 @@ function importBackup(event){
  }catch(e){toast('ملف النسخة الاحتياطية غير صالح');}};
  reader.readAsText(file);
 }
-function exportCSV(){let rows=[['Booking','Office','Hotel','Adult','Child','Infant','Boat','Status','Date'],...db.bookings.map(b=>[b.id,b.office,b.hotel,b.adult,b.child,b.infant,b.boat,b.status,b.date])];let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('
-');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='sharm-cruise-bookings.csv';a.click();URL.revokeObjectURL(a.href)}
+function exportCSV(){let rows=[['Booking','Office','Hotel','Adult','Child','Infant','Boat','Status','Date'],...db.bookings.map(b=>[b.id,b.office,b.hotel,b.adult,b.child,b.infant,b.boat,b.status,b.date])];let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='sharm-cruise-bookings.csv';a.click();URL.revokeObjectURL(a.href)}
 render();
 sb.auth.onAuthStateChange((_event,session)=>{if(session&&!remoteReady)activateSession(session);else if(!session){currentUser=null;remoteReady=false;authGate.style.display="grid";}});
 (async()=>{const {data}=await sb.auth.getSession();if(data.session)await activateSession(data.session);})();
