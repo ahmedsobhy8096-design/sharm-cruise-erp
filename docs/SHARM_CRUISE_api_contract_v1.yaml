@@ -1,0 +1,208 @@
+openapi: 3.1.0
+info:
+  title: SHARM CRUISE ERP API
+  version: 1.0.0
+  description: >-
+    Draft API contract for the SHARM CRUISE ERP. This contract is not a deployed
+    service. All writes require authenticated server-side authorization and an
+    Idempotency-Key header. Monetary amounts are always paired with currency.
+servers:
+  - url: https://{api-host}/api/v1
+    variables:
+      api-host:
+        default: api.example.invalid
+security:
+  - bearerAuth: []
+tags:
+  - name: Intake
+  - name: Bookings
+  - name: Operations
+  - name: Finance
+  - name: Integration
+paths:
+  /intake/cases:
+    get:
+      tags: [Intake]
+      summary: List WhatsApp intake cases for review
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [collecting, ready_for_review, needs_review, approved, rejected, linked, closed] }
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+        - in: query
+          name: office
+          schema: { type: string }
+      responses:
+        '200': { description: Intake cases }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient role }
+  /intake/cases/{caseId}/approve:
+    post:
+      tags: [Intake]
+      summary: Approve one reviewed intake case and create exactly one booking
+      parameters:
+        - in: path
+          name: caseId
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tripId, officeId, unitPrice, priceCurrency]
+              properties:
+                tripId: { type: string, format: uuid }
+                officeId: { type: string, format: uuid }
+                hotelId: { type: [string, 'null'], format: uuid }
+                adultCount: { type: integer, minimum: 0 }
+                childCount: { type: integer, minimum: 0 }
+                infantCount: { type: integer, minimum: 0 }
+                paxTotal: { type: integer, minimum: 1 }
+                unitPrice: { type: number, minimum: 0 }
+                priceCurrency: { $ref: '#/components/schemas/Currency' }
+                messageLanguage: { type: string, enum: [ar, en, ru, it] }
+      responses:
+        '201': { description: Booking created and event written atomically }
+        '409': { description: Case already linked, conflicting idempotency key, or invalid state }
+        '422': { description: Validation failed }
+  /bookings/{bookingId}:
+    get:
+      tags: [Bookings]
+      summary: Read booking and linked operational/financial status
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Booking detail }
+        '404': { description: Booking not found }
+  /bookings/{bookingId}/boat-assignment:
+    put:
+      tags: [Operations]
+      summary: Assign a booking to an active boat on its trip
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tripBoatId]
+              properties:
+                tripBoatId: { type: string, format: uuid }
+                notes: { type: string }
+      responses:
+        '200': { description: Assignment saved; capacity checked transactionally }
+        '409': { description: Capacity conflict or booking belongs to another trip }
+  /bookings/{bookingId}/external-handoffs:
+    post:
+      tags: [Operations]
+      summary: Record a deliberate partial or full external handoff selection
+      description: Never auto-select bookings or passenger quantities for external handoff.
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passengerCount, receivingCompany]
+              properties:
+                passengerCount: { type: integer, minimum: 1 }
+                receivingCompany: { type: string, minLength: 1 }
+                receivingEmployee: { type: string }
+                notes: { type: string }
+      responses:
+        '201': { description: Handoff request recorded for approval }
+        '409': { description: Selected quantity exceeds unassigned booking quantity }
+  /trips/{tripId}/transfers/assignments:
+    post:
+      tags: [Operations]
+      summary: Assign a booking passenger quantity to a transfer run
+      parameters:
+        - in: path
+          name: tripId
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transferRunId, bookingId, passengerCount]
+              properties:
+                transferRunId: { type: string, format: uuid }
+                bookingId: { type: string, format: uuid }
+                passengerCount: { type: integer, minimum: 1 }
+                hotelPickupTime: { type: string, format: time }
+                pickupSequence: { type: integer, minimum: 1 }
+      responses:
+        '201': { description: Transfer assignment saved }
+        '409': { description: Passenger quantity or vehicle capacity conflict }
+  /finance/collections:
+    post:
+      tags: [Finance]
+      summary: Record an office/customer collection
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [officeId, amount, currency, method, purpose, receiptNumber]
+              properties:
+                officeId: { type: string, format: uuid }
+                invoiceId: { type: [string, 'null'], format: uuid }
+                bookingId: { type: [string, 'null'], format: uuid }
+                amount: { type: number, exclusiveMinimum: 0 }
+                currency: { $ref: '#/components/schemas/Currency' }
+                method: { type: string, enum: [cash, instapay, vodafone_cash, card, bank_transfer, other] }
+                purpose: { type: string, enum: [from_customer, from_office] }
+                receiptNumber: { type: string, minLength: 1 }
+                notes: { type: string }
+      responses:
+        '201': { description: Collection recorded and ledger event written atomically }
+        '409': { description: Duplicate receipt or allocation/currency mismatch }
+  /integration/events:
+    get:
+      tags: [Integration]
+      summary: Read integration event delivery health (admin only)
+      responses:
+        '200': { description: Outbox counts and recent delivery failures }
+        '403': { description: Admin role required }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 128 }
+  schemas:
+    Currency:
+      type: string
+      enum: [EGP, USD, GBP, EUR]
