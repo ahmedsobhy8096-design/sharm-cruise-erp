@@ -1,0 +1,45 @@
+name: Extract SHARM CRUISE source package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract source files
+        run: |
+          test -f sharm-cruise-erp-upload.zip
+          mkdir -p /tmp/sharm-cruise-package
+          unzip -o sharm-cruise-erp-upload.zip -d /tmp/sharm-cruise-package
+          PACKAGE=/tmp/sharm-cruise-package/sharm-cruise-erp-package
+          test -f "$PACKAGE/index.html"
+          test -f "$PACKAGE/database/SHARM_CRUISE_database_schema_v1.sql"
+          test -f "$PACKAGE/database/SHARM_CRUISE_whatsapp_inbox_migration_v1.sql"
+          test -f "$PACKAGE/docs/SHARM_CRUISE_api_contract_v1.yaml"
+          test -f "$PACKAGE/docs/SHARM_CRUISE_ERP_V2_NOTES.md"
+          cp "$PACKAGE/index.html" ./index.html
+          mkdir -p database docs
+          cp "$PACKAGE"/database/*.sql database/
+          cp "$PACKAGE"/docs/* docs/
+          cp "$PACKAGE/README.md" ./README.md
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html README.md database docs
+          if git diff --cached --quiet; then
+            echo "No extracted source changes."
+            exit 0
+          fi
+          git commit -m "Extract SHARM CRUISE source package"
+          git push
