@@ -58,7 +58,7 @@ app.innerHTML=`<div class="head"><div><h1>مساء الخير، أهلاً بي�
 <div class="footnote">تنبيه: الأرقام المعروضة في أول تشغيل بيانات تجريبية للتوضيح ويمكن حذفها أو استبدالها.</div>`}
 if(page==='bookings'){app.innerHTML=`<div class="head"><div><h1>الحجوزات</h1><p>كل حجز يدخل مرة واحدة ويرتبط بالتشغيل والتحصيل والفاتورة.</p></div></div>
 <div class="card"><h3>إضافة حجز</h3><form id="bookingForm"><div class="formgrid">
-${field('رقم الحجز','id','SC-'+Date.now().toString().slice(-5))}${field('اسم المكتب','office','')}${field('الفندق','hotel','')}${field('Adult','adult','1','number')}${field('Child','child','0','number')}${field('Infant','infant','0','number')}${field('رقم واتساب بكود الدولة','phone','+20') }
+${field('رقم الحجز','id','SC-'+Date.now().toString().slice(-5))}${field('اسم المكتب','office','')}${field('اسم العميل / الحجز','clientName','')}${field('الفندق','hotel','')}${field('Adult','adult','1','number')}${field('Child','child','0','number')}${field('Infant','infant','0','number')}${field('رقم واتساب بكود الدولة','phone','+20') }
 <div class="field"><label>لغة رسالة واتساب</label><select name="language"><option value="ar">العربية</option><option value="en" selected>English</option><option value="ru">Русский</option><option value="it">Italiano</option></select></div>
 ${field('موعد البيك أب','pickupTime','19:30')}
 <div class="field"><label>المركب المقترح</label><select name="boat">${db.boats.map(b=>`<option>${b.name}</option>`).join('')}</select></div><div class="field"><label>تاريخ الرحلة</label><input type="date" name="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>سعر الفرد (جنيه)</label><input type="number" name="price" value="850"></div></div><div class="actions"><button class="btn">حفظ الحجز</button></div></form></div>
@@ -94,7 +94,31 @@ if(page==='reports'){let pax=db.bookings.reduce((s,b)=>s+total(b),0),coll=groupM
 if(page==='settings'){app.innerHTML=`<div class="head"><div><h1>إعدادات النظام</h1><p>قيم التشغيل الأساسية ونسخة البيانات المحلية.</p></div></div><div class="card"><h3>رسوم السقالة</h3><div class="formgrid">${field('الرسم لكل مركب (جنيه)','fee',String(db.fee),'number')}</div><div class="actions"><button class="btn" onclick="saveFee()">حفظ الإعداد</button></div></div><div class="card section"><h3>إدارة بيانات العرض</h3><p class="muted">البيانات محفوظة في متصفح هذا الجهاز فقط. لا يوجد حتى الآن خادم مركزي أو تسجيل دخول متعدد المستخدمين.</p><div class="actions"><button class="btn light" onclick="exportBackup()">تصدير نسخة احتياطية JSON</button><label class="btn light" style="cursor:pointer">استيراد نسخة JSON<input type="file" accept="application/json" onchange="importBackup(event)" hidden></label><button class="btn danger" onclick="resetDemo()">إعادة ضبط بيانات العرض</button></div></div><div class="notice section">الصلاحيات المستهدفة في الإصدار الإنتاجي: مدير رئيسي، حسابات بصلاحيات تحرير واعتماد، وتسويق للعرض فقط. كل تعديل مالي يجب أن يُسجل في سجل تدقيق غير قابل للمحو.</div>`}
 wireForms();
 }
-function escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
+
+function wireRemoteForms(){
+ const f=document.getElementById('bookingForm');
+ if(f)f.onsubmit=async e=>{
+  e.preventDefault();if(currentRole!=='manager'){toast('تسجيل الحجوزات يحتاج اعتماد المدير');return;}
+  const x=Object.fromEntries(new FormData(f));const boat=db.boats.find(b=>b.name===x.boat);
+  if(!boat){toast('المركب غير موجود في قاعدة البيانات');return;}
+  const pax=Number(x.adult||0)+Number(x.child||0)+Number(x.infant||0);
+  if(!pax){toast('أدخل عدد الركاب');return;}
+  try{
+   const office=await findOrCreateByName('offices',x.office);
+   const hotel=await findOrCreateByName('hotels',x.hotel);
+   let tripQ=await sb.from('trips').select('id').eq('trip_date',x.date).eq('boat_id',boat.id).maybeSingle();
+   if(tripQ.error)throw tripQ.error;let trip=tripQ.data;
+   if(!trip){const t=await sb.from('trips').insert({trip_date:x.date,boat_id:boat.id,trip_type:'regular',status:'scheduled',pier_fee:5000}).select('id').single();if(t.error)throw t.error;trip=t.data;}
+   const saved=await sb.from('bookings').insert({trip_id:trip.id,office_id:office.id,hotel_id:hotel.id,client_name:x.clientName||x.office,client_phone:x.phone||null,adults:Number(x.adult||0),children:Number(x.child||0),infants:Number(x.infant||0),currency:'EGP',unit_price:Number(x.price||0),status:'confirmed'}).select('booking_no').single();
+   if(saved.error)throw saved.error;await refreshRemote();toast('تم حفظ الحجز مركزيًا برقم '+saved.data.booking_no);
+  }catch(err){toast('تعذر حفظ الحجز: '+(err.message||err));}
+ };
+ const c=document.getElementById('collectionForm');
+ if(c)c.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('تسجيل التحصيل يحتاج اعتماد المدير');return;}const x=Object.fromEntries(new FormData(c));try{const office=await findOrCreateByName('offices',x.office);const res=await sb.from('payments').insert({office_id:office.id,amount:Number(x.amount),currency:currencyCode(x.currency),payment_method:x.method,received_by:currentUser.id,notes:[x.booking&&('Booking '+x.booking),x.invoice&&('Invoice '+x.invoice),x.purpose].filter(Boolean).join(' · ')}).select('receipt_no').single();if(res.error)throw res.error;await refreshRemote();toast('تم تسجيل سند التحصيل رقم '+res.data.receipt_no);}catch(err){toast('تعذر تسجيل التحصيل: '+(err.message||err));}};
+ const ex=document.getElementById('expenseForm');
+ if(ex)ex.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('تسجيل المصروف يحتاج اعتماد المدير');return;}const x=Object.fromEntries(new FormData(ex));try{const res=await sb.from('operational_expenses').insert({expense_type:x.category||x.item,amount:Number(x.amount),currency:'EGP',paid_to:x.item,expense_date:new Date().toISOString().slice(0,10),created_by:currentUser.id,notes:x.trip||null}).select('id').single();if(res.error)throw res.error;await refreshRemote();toast('تم حفظ المصروف في قاعدة البيانات');}catch(err){toast('تعذر حفظ المصروف: '+(err.message||err));}};
+}
+\nfunction escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
 function parseIntakeText(text){
  const t=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
  const lines=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
