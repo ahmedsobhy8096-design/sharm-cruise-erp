@@ -23,7 +23,7 @@ set matched_booking_id=m.booking_id,
       then coalesce(r.review_note,'')||' Existing database booking matched; alternate sheet hotel remains conflicting.'
       else 'Matched existing live booking; duplicate source sheet retained as an alternate record.' end
 from matches m
-where r.id=m.row_id and m.n=1;
+where r.id=m.row_id and m.n=1 and r.matched_booking_id is null;
 commit;
 
 create index if not exists traffic_import_rows_matched_booking_id_idx on public.traffic_import_rows(matched_booking_id);
