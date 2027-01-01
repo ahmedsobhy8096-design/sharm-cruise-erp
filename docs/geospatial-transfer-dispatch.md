@@ -1,13 +1,13 @@
 # SHARM CRUISE — Geospatial Transfer Dispatch
 
 ## Status
-The geospatial foundation and multi-vehicle dispatch migrations are recorded in the primary Supabase project through `round_trip_dispatch_route_suggestions`. The later migration `20270102060000_marina_return_departure_time` exists on the Git branch but is **not applied** to the database. No separate Supabase development branch is currently listed, so do not apply it to the primary database as a test.
+The geospatial foundation and multi-vehicle dispatch migrations are recorded in the primary Supabase project through `round_trip_dispatch_route_suggestions`. A corrective migration `20270102070000_remove_fixed_return_departure_time` is now present on the Git branch. It redefines the round-trip RPC without the fixed-time column reference. It is **not applied** to the database. No separate Supabase development branch is currently listed, so do not apply it to the primary database as a test. The previously applied round-trip RPC migration contains a `scheduled_departure_time` insert reference that is not part of the geospatial foundation schema; until the corrective migration is safely applied, saving round-trip suggestions may fail at the return-plan insert.
 
 ## Existing data model reused
 - `hotels`: hotel name, area and pickup notes; nullable latitude/longitude, geocoding status/source and verification timestamp.
 - `vehicles`: existing fleet records remain user-managed and can be added/activated at any time; optional driver details and notes were added.
 - `transfers`: booking-to-vehicle assignment remains the operational record; route plan and stop-sequence fields were added.
-- `dispatch_route_plans`: stores a versioned route proposal/snapshot per trip, vehicle and leg, including ordered stops, geometry, distance, ETA, passenger/capacity snapshot and warnings. The pending migration adds `scheduled_departure_time`.
+- `dispatch_route_plans`: stores a versioned route proposal/snapshot per trip, vehicle and leg, including ordered stops, geometry, distance, ETA, passenger/capacity snapshot and warnings. Return departure time is not a stored field.
 
 ## Dispatch rules
 1. Only active vehicles are candidates. Never assume a fixed fleet or create vehicle records automatically.
@@ -35,7 +35,7 @@ The geospatial foundation and multi-vehicle dispatch migrations are recorded in 
 
 ## Verification still required
 1. Create or obtain an approved isolated Supabase development database/branch without incurring an unapproved subscription or cost.
-2. Apply the pending migration there and verify the column and function definition.
+2. Apply `20270102070000_remove_fixed_return_departure_time` there and verify the round-trip function no longer references `scheduled_departure_time`.
 3. Run rollback tests with disposable test data, including a deliberately invalid return leg after outbound creation; verify no outbound or return plan or transfer rows remain.
 4. Verify the marina coordinate match manually.
 5. Test capacity, duplicate bookings, inactive vehicles, missing/unverified hotel coordinates, pickup-time ordering and return stop sequence.
