@@ -360,6 +360,19 @@ function renderDispatchBookings(tripId){
  '<p class="footnote">التوزيع يراعي سعة كل عربية مختارة. لا يتم اعتماد أي مسار أو إرسال تعليمات للسائق تلقائيًا.</p>';
  const btn=document.getElementById('previewDispatchRoute');if(btn)btn.onclick=()=>previewDispatchRoute(tripId);
 }
+async function resolveWatanyaMarina(){
+ const url='https://photon.komoot.io/api/?limit=10&q='+encodeURIComponent('Watanya Marina, Sharm El Sheikh, South Sinai, Egypt');
+ const response=await fetch(url);if(!response.ok)throw new Error('تعذر تحديد موقع وطنية مارينا من خدمة الخرائط');
+ const data=await response.json();
+ const candidates=(data.features||[]).filter(f=>{
+  const p=f.properties||{},name=[p.name,p.street,p.locality,p.city,p.county].filter(Boolean).join(' ').toLowerCase();
+  return /(watanya|watania|wataneya)/.test(name)&&/(sharm|sinai)/.test(name);
+ });
+ if(!candidates.length)throw new Error('لم يتم التحقق من إحداثيات وطنية مارينا بالاسم؛ لم يتم استخدام نقطة تخمينية');
+ const chosen=candidates[0],coords=chosen.geometry?.coordinates;
+ if(!coords||!Number.isFinite(Number(coords[0]))||!Number.isFinite(Number(coords[1])))throw new Error('نتيجة موقع المارينا غير صالحة');
+ return {longitude:Number(coords[0]),latitude:Number(coords[1]),label:[chosen.properties.name,chosen.properties.city,chosen.properties.country].filter(Boolean).join(' · ')};
+}
 async function previewDispatchRoute(tripId){
  const result=document.getElementById('dispatchRouteResult');if(!result)return;
  const ids=[...document.querySelectorAll('.dispatchBookingChoice:checked')].map(x=>x.value);
@@ -376,8 +389,7 @@ async function previewDispatchRoute(tripId){
  const clusters=new Map();
  bookings.forEach(b=>{
   const h=hotelById.get(b.hotel_id),pax=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);
-  const c=clusters.get(h.id)||{hotel:h,bookings:[],pax:0};
-  c.bookings.push(b);c.pax+=pax;clusters.set(h.id,c);
+  const c=clusters.get(h.id)||{hotel:h,bookings:[],pax:0};c.bookings.push(b);c.pax+=pax;clusters.set(h.id,c);
  });
  const distanceKm=(aLat,aLon,bLat,bLon)=>{
   const rad=x=>x*Math.PI/180,dl=rad(bLat-aLat),dn=rad(bLon-aLon);
@@ -385,15 +397,10 @@ async function previewDispatchRoute(tripId){
   return 6371*2*Math.atan2(Math.sqrt(z),Math.sqrt(1-z));
  };
  const addBookings=(bin,list,hotel)=>{
-  const old=bin.hotelCount;
-  bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);
-  bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);
-  bin.hotelCount=old+1;
-  bin.bookings.push(...list);
-  bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
+  const old=bin.hotelCount;bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);bin.hotelCount++;
+  bin.bookings.push(...list);bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
  };
- const orderedClusters=[...clusters.values()].sort((a,b)=>b.pax-a.pax);
- for(const cluster of orderedClusters){
+ for(const cluster of [...clusters.values()].sort((a,b)=>b.pax-a.pax)){
   const candidates=bins.filter(x=>x.pax+cluster.pax<=Number(x.vehicle.capacity));
   if(candidates.length){
    candidates.sort((a,b)=>{
@@ -402,8 +409,7 @@ async function previewDispatchRoute(tripId){
    });
    addBookings(candidates[0],cluster.bookings,cluster.hotel);
   }else{
-   const indiv=[...cluster.bookings].sort((a,b)=>(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))-(Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0)));
-   for(const booking of indiv){
+   for(const booking of [...cluster.bookings].sort((a,b)=>(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))-(Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0)))){
     const pax=Number(booking.adults||0)+Number(booking.children||0)+Number(booking.infants||0);
     const options=bins.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.pax/Number(a.vehicle.capacity))-(b.pax/Number(b.vehicle.capacity)));
     if(!options.length){toast('السعات المختارة لا تكفي كل الركاب. اختار عربيات إضافية أو راجع السعات.');return;}
@@ -412,50 +418,69 @@ async function previewDispatchRoute(tripId){
   }
  }
  const used=bins.filter(x=>x.bookings.length);
- if(used.some(x=>new Set(x.bookings.map(b=>b.hotel_id)).size<2)){toast('توزيع إحدى العربيات يحتوي على فندق واحد فقط. لا يمكن حساب طريق فعلي دون نقطة انطلاق/ميناء معتمدة أو محطة ثانية. اختار عربيات أقل أو عدّل الحجوزات.');return;}
- result.innerHTML='<div class="notice">جاري حساب مسار كل عربية على شبكة الطرق…</div>';
+ result.innerHTML='<div class="notice">جارٍ تحديد وطنية مارينا وحساب خط التجميع والعودة لكل عربية…</div>';
  try{
-  const routePlans=[];
+  const marina=await resolveWatanyaMarina(),routePlans=[];
   for(const bin of used){
    const byHotel=new Map();
-   bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id);const old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(h.id,old);});
-   const stops=[...byHotel.values()];
-   const coords=stops.map(x=>Number(x.hotel.longitude)+','+Number(x.hotel.latitude)).join(';');
-   const url='https://router.project-osrm.org/trip/v1/driving/'+coords+'?source=first&destination=last&roundtrip=false&overview=full&geometries=geojson&steps=false';
-   const response=await fetch(url);if(!response.ok)throw new Error('خدمة الطرق غير متاحة حاليًا');const data=await response.json();
-   if(data.code!=='Ok'||!data.trips?.[0]||!data.waypoints)throw new Error('تعذر حساب مسار إحدى العربيات على الطرق');
-   const ordered=data.waypoints.map((w,i)=>({stop:stops[i],waypoint:w})).sort((a,b)=>a.waypoint.waypoint_index-b.waypoint.waypoint_index);
-   const trip=data.trips[0];
-   routePlans.push({vehicleId:bin.vehicle.id,vehicleName:bin.vehicle.vehicle_name,capacity:Number(bin.vehicle.capacity),pax:bin.pax,bookings:bin.bookings,ordered,geometry:trip.geometry,distance:Math.round(trip.distance),duration:Math.round(trip.duration)});
+   bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id),old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(h.id,old);});
+   const stops=[...byHotel.values()].sort((a,b)=>String(a.bookings[0].pickup_time||'').localeCompare(String(b.bookings[0].pickup_time||'')));
+   const outboundCoords=[...stops.map(x=>Number(x.hotel.longitude)+','+Number(x.hotel.latitude)),marina.longitude+','+marina.latitude].join(';');
+   const outUrl='https://router.project-osrm.org/trip/v1/driving/'+outboundCoords+'?source=first&destination=last&roundtrip=false&overview=full&geometries=geojson&steps=false';
+   const outResponse=await fetch(outUrl);if(!outResponse.ok)throw new Error('تعذر حساب خط تجميع الركاب إلى المارينا');
+   const outData=await outResponse.json();if(outData.code!=='Ok'||!outData.trips?.[0]||!outData.waypoints)throw new Error('خدمة الطرق لم تجد مسارًا متصلًا من الفنادق إلى وطنية مارينا');
+   const outOrdered=outData.waypoints.slice(0,-1).map((w,i)=>({stop:stops[i],waypoint:w})).sort((a,b)=>a.waypoint.waypoint_index-b.waypoint.waypoint_index);
+   const returnStops=[...outOrdered].reverse();
+   const returnCoords=[marina.longitude+','+marina.latitude,...returnStops.map(x=>Number(x.stop.hotel.longitude)+','+Number(x.stop.hotel.latitude))].join(';');
+   const retUrl='https://router.project-osrm.org/route/v1/driving/'+returnCoords+'?overview=full&geometries=geojson&steps=false';
+   const retResponse=await fetch(retUrl);if(!retResponse.ok)throw new Error('تعذر حساب خط العودة من المارينا إلى الفنادق');
+   const retData=await retResponse.json();if(retData.code!=='Ok'||!retData.routes?.[0])throw new Error('خدمة الطرق لم تجد مسار العودة لإحدى السيارات');
+   const outTrip=outData.trips[0],retTrip=retData.routes[0];
+   routePlans.push({
+    vehicleId:bin.vehicle.id,vehicleName:bin.vehicle.vehicle_name,capacity:Number(bin.vehicle.capacity),pax:bin.pax,bookings:bin.bookings,
+    ordered:outOrdered,returnStops,geometry:outTrip.geometry, distance:Math.round(outTrip.distance),duration:Math.round(outTrip.duration),
+    returnGeometry:retTrip.geometry,returnDistance:Math.round(retTrip.distance),returnDuration:Math.round(retTrip.duration)
+   });
   }
   if(dispatchMapInstance&&dispatchRouteLayer){dispatchMapInstance.removeLayer(dispatchRouteLayer);dispatchRouteLayer=null;}
   if(dispatchMapInstance){
    dispatchRouteLayer=L.layerGroup().addTo(dispatchMapInstance);
    const colors=['#18c6d8','#8b75e8','#d7a84b','#2c9b82','#e17a9a'];
-   routePlans.forEach((p,i)=>L.geoJSON(p.geometry,{style:{color:colors[i%colors.length],weight:5,opacity:.9}}).addTo(dispatchRouteLayer));
+   routePlans.forEach((p,i)=>{
+    L.geoJSON(p.geometry,{style:{color:colors[i%colors.length],weight:5,opacity:.95}}).addTo(dispatchRouteLayer);
+    L.geoJSON(p.returnGeometry,{style:{color:colors[i%colors.length],weight:4,opacity:.55,dashArray:'8 7'}}).addTo(dispatchRouteLayer);
+   });
    const bounds=dispatchRouteLayer.getBounds();if(bounds.isValid())dispatchMapInstance.fitBounds(bounds,{padding:[30,30]});
   }
-  dispatchPreview={tripId,routes:routePlans.map(p=>({vehicleId:p.vehicleId,bookingIds:p.bookings.map(b=>b.dbId),geometry:p.geometry,distance:p.distance,duration:p.duration,pax:p.pax,capacity:p.capacity}))};
-  result.innerHTML='<div class="card"><h3>توزيع متعدد العربيات · مقترح غير معتمد</h3><div class="grid">'+routePlans.map(p=>'<div class="metric"><div class="label">'+escapeHtml(p.vehicleName)+'</div><strong>'+p.pax+'/'+p.capacity+' راكب</strong><div>'+ (p.distance/1000).toFixed(1)+' كم · '+Math.round(p.duration/60)+' دقيقة تقديريًا</div><small>'+p.ordered.length+' محطات</small></div>').join('')+'</div>'+routePlans.map(p=>'<h4>'+escapeHtml(p.vehicleName)+' · ترتيب المحطات</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol>').join('')+'<div class="notice">المسارات مستقلة لكل عربية، والزمن تقديري من OSRM العام. نقطة الميناء غير مضافة لأن موقع انطلاق معتمد لم يُسجل بعد.</div></div>'+
-  '<div class="actions"><button class="btn" id="saveSuggestedRoute">حفظ كل المقترحات معًا</button></div><p class="footnote">الحفظ عملية واحدة ذرّية: إما تُحفظ كل العربيات ومقترحاتها، أو لا يُحفظ أي جزء. الحالة تظل «مقترح» وغير معتمدة.</p>';
+  dispatchPreview={tripId,marina,routes:routePlans.map(p=>({
+   vehicleId:p.vehicleId,bookingIds:p.bookings.map(b=>b.dbId),geometry:p.geometry,distance:p.distance,duration:p.duration,pax:p.pax,capacity:p.capacity,
+   returnGeometry:p.returnGeometry,returnDistance:p.returnDistance,returnDuration:p.returnDuration,returnHotelIds:p.returnStops.map(x=>x.stop.hotel.id)
+  }))};
+  result.innerHTML='<div class="card"><h3>خطوط الترانسفير · وطنية مارينا</h3><div class="notice">نقطة التجمع: '+escapeHtml(marina.label||'Watanya Marina, Sharm El Sheikh')+' · الخط المتصل: فنادق ← المارينا · الخط المتقطع: المارينا ← الفنادق</div>'+
+  routePlans.map(p=>'<div class="section"><h4>'+escapeHtml(p.vehicleName)+' · '+p.pax+'/'+p.capacity+' راكب</h4><div class="grid"><div class="metric"><div class="label">ذهاب التجميع إلى المارينا</div><strong>'+(p.distance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.duration/60)+' دقيقة تقديريًا</small></div><div class="metric"><div class="label">عودة الركاب للفنادق</div><strong>'+(p.returnDistance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.returnDuration/60)+' دقيقة تقديريًا</small></div></div><h4>ترتيب التجميع · الفنادق إلى المارينا</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب · '+escapeHtml(x.stop.bookings[0].pickup_time||'وقت غير محدد')+'</li>').join('')+'<li><strong>وطنية مارينا · تسليم الركاب للمركب</strong></li></ol><h4>العودة بعد انتهاء الرحلة</h4><ol><li><strong>وطنية مارينا · استلام الركاب</strong></li>'+p.returnStops.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol></div>').join('')+
+  '<div class="notice">الزمن تقديري من OSRM العام. العودة محسوبة على ترتيب الفنادق المعكوس لخط التجميع، ويمكن تحسين ترتيبها لاحقًا حسب توقيتات النزول الفعلية.</div></div>'+
+  '<div class="actions"><button class="btn" id="saveSuggestedRoute">حفظ الذهاب والعودة لكل العربيات معًا</button></div><p class="footnote">الحفظ ذري لكل العربيات والخطين؛ الحالات تظل «مقترح» وغير معتمدة.</p>';
   document.getElementById('saveSuggestedRoute').onclick=saveSuggestedDispatchRoute;
  }catch(err){dispatchPreview=null;result.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
 }
 async function saveSuggestedDispatchRoute(){
  if(currentRole!=='manager'&&currentRole!=='operations'){toast('حفظ مقترحات التوزيع متاح للمدير والتشغيل فقط');return;}
  if(!dispatchPreview?.routes?.length){toast('احسب التوزيع الأول');return;}
- const p=dispatchPreview;
- const btn=document.getElementById('saveSuggestedRoute');if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ كل المقترحات...';}
+ const p=dispatchPreview,btn=document.getElementById('saveSuggestedRoute');
+ if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ الذهاب والعودة...';}
  try{
-  const payload=p.routes.map(r=>({vehicle_id:r.vehicleId,booking_ids:r.bookingIds,geometry:r.geometry,distance_m:r.distance,duration_s:r.duration,passenger_total:r.pax,capacity_snapshot:r.capacity}));
-  const r=await sb.rpc('create_multi_vehicle_dispatch_suggestions',{p_trip_id:p.tripId,p_routes:payload});
+  const payload=p.routes.map(r=>({
+   vehicle_id:r.vehicleId,booking_ids:r.bookingIds,outbound_geometry:r.geometry,outbound_distance_m:r.distance,outbound_duration_s:r.duration,
+   passenger_total:r.pax,capacity_snapshot:r.capacity,return_geometry:r.returnGeometry,return_distance_m:r.returnDistance,
+   return_duration_s:r.returnDuration,return_hotel_ids:r.returnHotelIds
+  }));
+  const r=await sb.rpc('create_multi_vehicle_round_trip_dispatch_suggestions',{p_trip_id:p.tripId,p_routes:payload});
   if(r.error)throw r.error;
-  dispatchPreview=null;
-  await refreshRemote();
-  toast('تم حفظ مقترحات كل العربيات — ما زالت غير معتمدة');
+  dispatchPreview=null;await refreshRemote();
+  toast('تم حفظ مسارات الذهاب والعودة لكل العربيات — مقترحات غير معتمدة');
  }catch(err){
-  toast('تعذر حفظ التوزيع: '+(err.message||err));
-  if(btn){btn.disabled=false;btn.textContent='حفظ كل المقترحات معًا';}
+  toast('تعذر حفظ خطوط الترانسفير: '+(err.message||err));
+  if(btn){btn.disabled=false;btn.textContent='حفظ الذهاب والعودة لكل العربيات معًا';}
  }
 }
 async function toggleFleetVehicle(id,active){
