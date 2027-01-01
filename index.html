@@ -214,7 +214,10 @@ function syncTransferPax(){
  const vehicleFree=vehicle?Math.max(0,Number(vehicle.capacity||0)-vehicleLoad):remaining;
  const allowed=booking?Math.max(0,Math.min(remaining,vehicleFree)):0;
  input.max=String(allowed||1);
+ input.disabled=allowed<1;
  input.value=String(Math.max(1,allowed));
+ const submit=document.querySelector('#transferAssignForm button[type="submit"]');
+ if(submit)submit.disabled=allowed<1;
  if(hint)hint.textContent=booking?(vehicle?'المتبقي في الحجز: '+remaining+' · المتاح في السيارة: '+vehicleFree+' · الحد المسموح الآن: '+allowed:'المتبقي في الحجز: '+remaining+' · اختر السيارة لحساب سعتها المتاحة'):'اختار الحجز لحساب الركاب المتبقين.';
 }
 function go(p){page=p;document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));render()}
