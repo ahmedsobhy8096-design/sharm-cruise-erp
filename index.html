@@ -418,7 +418,7 @@ async function approvePaymentReversal(id){
  if(!confirm('تأكيد اعتماد طلب رد التحصيل وإنشاء سند عكسي؟'))return;
  try{const r=await sb.rpc('approve_payment_reversal',{p_request_id:id,p_review_notes:'تمت المراجعة والاعتماد من المدير الرئيسي'});if(r.error)throw r.error;await refreshRemote();toast('تم اعتماد رد التحصيل وإنشاء السند RC-'+r.data);}catch(err){toast('تعذر اعتماد الطلب: '+(err.message||err));}
 }
-function editPayment(id){
+async function editPayment(id){
  const row=db.collections.find(x=>x.id===id);if(!row||!canEditFinancial(row.receivedAt)){toast('انتهت فترة التعديل المتاحة لهذا السجل');return;}
  const amountText=prompt('قيمة التحصيل ('+row.currency+')',String(row.amount));if(amountText===null)return;
  const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){toast('اكتب مبلغًا صحيحًا أكبر من صفر');return;}
