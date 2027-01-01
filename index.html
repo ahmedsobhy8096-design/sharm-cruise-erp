@@ -275,7 +275,8 @@ function canEditFinancial(timestamp){
 async function editInvoice(id){
  const row=db.invoices.find(x=>x.id===id);if(!row||!canEditFinancial(row.created_at)){toast('انتهت فترة التعديل المتاحة لهذا السجل');return;}
  const notes=prompt('ملاحظات الفاتورة رقم INV-'+row.invoice_no,row.notes||'');if(notes===null)return;
- try{const r=await sb.from('invoices').update({notes:notes.trim()||null}).eq('id',id);if(r.error)throw r.error;await refreshRemote();toast('تم تحديث ملاحظات الفاتورة');}
+ const invoiceDate=prompt('تاريخ الفاتورة بصيغة YYYY-MM-DD',row.invoice_date||'');if(invoiceDate===null)return;if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(invoiceDate)){toast('اكتب التاريخ بصيغة YYYY-MM-DD');return;}
+ try{const r=await sb.from('invoices').update({notes:notes.trim()||null,invoice_date:invoiceDate}).eq('id',id);if(r.error)throw r.error;await refreshRemote();toast('تم تحديث بيانات الفاتورة');}
  catch(err){toast('تعذر التعديل: '+(err.message||err));}
 }
 async function editPayment(id){
