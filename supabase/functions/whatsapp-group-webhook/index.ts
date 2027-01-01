@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const webhookToken = Deno.env.get("WHAPI_WEBHOOK_TOKEN") || "";
-  const supplied = req.headers.get("authorization") || "";
+  const supplied = req.headers.get("authorization") || req.headers.get("x-webhook-token") || new URL(req.url).searchParams.get("key") || "";
   if (!webhookToken || !safeEqual(supplied, webhookToken)) {
     return json({ error: "unauthorized" }, 401);
   }
