@@ -1,0 +1,35 @@
+# SHARM CRUISE WhatsApp Group Intake
+
+## Current implementation
+
+The Edge Function at `supabase/functions/whatsapp-group-webhook/index.ts` accepts Whapi.Cloud incoming-message webhooks and stores messages in the existing `public.whatsapp_messages` table.
+
+It does not create bookings. Messages appear in WhatsApp Inbox for grouping and review; a manager must approve a complete intake case before a booking is created. This avoids creating duplicate or incomplete bookings when a reservation is sent as several group messages.
+
+## Required Edge Function secrets
+
+Set these secrets only after the owner has created and approved a free provider sandbox:
+
+- `WHAPI_WEBHOOK_TOKEN`: a long random value configured as the webhook Authorization header in Whapi.
+- `WHATSAPP_GROUP_ID`: the exact group chat ID for **Reservation Sharm Cruise Reservation** (usually ends in `@g.us`).
+- Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions.
+
+The function rejects requests without the configured token, ignores messages from the connected number itself, and accepts only the configured group ID. It uses the existing unique constraint on `whatsapp_messages.external_message_id` to make webhook retries idempotent.
+
+## Provider setup (free sandbox only)
+
+1. Create a Whapi.Cloud free sandbox account and connect the WhatsApp number using Linked Devices / QR.
+2. Do not upgrade or enter paid billing details.
+3. Keep the connected number as a member of the target group.
+4. Configure an HTTPS webhook pointing to the deployed Edge Function URL, with the Authorization header set to the same `WHAPI_WEBHOOK_TOKEN`.
+5. Subscribe to incoming `messages.post` events only.
+6. Send a harmless test message in the target group and confirm it appears once in WhatsApp Inbox.
+7. Confirm messages from other chats and messages sent by the connected number are ignored.
+
+## Safety and limitations
+
+- Linked-device providers are third-party integrations, not Meta's official Cloud API. WhatsApp account restrictions or session disconnections remain possible; test with low volume and keep a manual fallback.
+- The provider sandbox's current limits and post-trial pricing must be checked in its dashboard before any upgrade. No paid plan is authorized.
+- This endpoint stores original message text and limited metadata. It does not automatically approve a case or create a booking.
+- Images, documents and voice notes are recorded as attachment placeholders with their provider metadata; downloading and extracting media is a separate step.
+- Never paste provider tokens or QR screenshots into GitHub. Store secrets only in Supabase Edge Function secrets and the provider's webhook settings.
