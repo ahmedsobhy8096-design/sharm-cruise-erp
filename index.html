@@ -347,63 +347,87 @@ function initDispatchMap(hotels){
 let dispatchMapInstance=null,dispatchRouteLayer=null,dispatchPreview=null;
 function renderDispatchBookings(tripId){
  const host=document.getElementById('dispatchBookings');if(!host)return;
+ dispatchPreview=null;
  const result=document.getElementById('dispatchRouteResult');if(result)result.innerHTML='';
  if(!tripId){host.innerHTML='<div class="empty">اختر رحلة لعرض الحجوزات.</div>';return;}
  const rows=(db.bookings||[]).filter(b=>b.trip_id===tripId&&b.status==='confirmed').sort((a,b)=>String(a.pickup_time||'').localeCompare(String(b.pickup_time||'')));
  if(!rows.length){host.innerHTML='<div class="empty">لا توجد حجوزات مؤكدة للرحلة دي.</div>';return;}
  const active=(db.vehicles||[]).filter(v=>v.is_active);
- host.innerHTML='<div class="field"><label>العربية المستخدمة في معاينة المسار</label><select id="dispatchVehicle"><option value="">اختر عربية نشطة</option>'+active.map(v=>'<option value="'+v.id+'">'+escapeHtml(v.vehicle_name)+' · سعة '+(v.capacity||'غير مسجلة')+'</option>').join('')+'</select></div>'+
+ host.innerHTML='<div class="field"><label>اختار العربيات المتاحة للتوزيع</label><div class="grid">'+(active.length?active.map(v=>'<label class="choice"><input type="checkbox" class="dispatchVehicleChoice" value="'+v.id+'"> '+escapeHtml(v.vehicle_name)+' · سعة '+(v.capacity||'غير مسجلة')+'</label>').join(''):'<div class="empty">مفيش عربيات نشطة. أضف عربياتك من إدارة الأسطول.</div>')+'</div></div>'+
  '<div class="tablewrap"><table><tr><th>اختيار</th><th>الحجز</th><th>الفندق</th><th>الركاب</th><th>البيك أب</th><th>الموقع</th></tr>'+
- rows.map(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);const ok=h&&h.latitude!==null&&h.longitude!==null;return '<tr><td><input type="checkbox" class="dispatchBookingChoice" value="'+b.dbId+'" checked></td><td>SC-'+b.booking_no+'</td><td>'+escapeHtml(h?.name||'غير محدد')+'</td><td>'+(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))+'</td><td>'+(b.pickup_time||'غير محدد')+'</td><td>'+(ok?'<span class="pill">محدد</span>':'<span class="pill warn">محتاج إحداثيات</span>')+'</td></tr>';}).join('')+'</table></div>'+
- '<div class="actions"><button class="btn" id="previewDispatchRoute">احسب المسار المقترح على الطرق</button></div>'+
- '<p class="footnote">المعاينة تستخدم OSRM التجريبي لترتيب المحطات على شبكة الطرق. الزمن تقديري، ولا يتم حفظ أو اعتماد أي توزيع في هذه الخطوة.</p>';
+ rows.map(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);const ok=h&&h.geocode_status==='verified'&&h.latitude!==null&&h.longitude!==null;return '<tr><td><input type="checkbox" class="dispatchBookingChoice" value="'+b.dbId+'" checked></td><td>SC-'+b.booking_no+'</td><td>'+escapeHtml(h?.name||'غير محدد')+'</td><td>'+(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))+'</td><td>'+(b.pickup_time||'غير محدد')+'</td><td>'+(ok?'<span class="pill">موقع معتمد</span>':'<span class="pill warn">محتاج مراجعة موقع</span>')+'</td></tr>';}).join('')+'</table></div>'+
+ '<div class="actions"><button class="btn" id="previewDispatchRoute">وزّع الحجوزات على العربيات واحسب المسارات</button></div>'+
+ '<p class="footnote">التوزيع يراعي سعة كل عربية مختارة. لا يتم اعتماد أي مسار أو إرسال تعليمات للسائق تلقائيًا.</p>';
  const btn=document.getElementById('previewDispatchRoute');if(btn)btn.onclick=()=>previewDispatchRoute(tripId);
 }
 async function previewDispatchRoute(tripId){
  const result=document.getElementById('dispatchRouteResult');if(!result)return;
  const ids=[...document.querySelectorAll('.dispatchBookingChoice:checked')].map(x=>x.value);
- const vehicle=(db.vehicles||[]).find(v=>v.id===document.getElementById('dispatchVehicle')?.value);
- if(!vehicle){toast('اختار عربية نشطة الأول');return;}
- if(!Number.isInteger(Number(vehicle.capacity))||Number(vehicle.capacity)<1){toast('سعة العربية غير مسجلة؛ سجل السعة قبل حساب التوزيع');return;}
+ const selectedIds=[...document.querySelectorAll('.dispatchVehicleChoice:checked')].map(x=>x.value);
+ const vehicles=(db.vehicles||[]).filter(v=>selectedIds.includes(v.id));
+ if(!ids.length){toast('اختار الحجوزات المطلوب توزيعها');return;}
+ if(!vehicles.length){toast('اختار عربية واحدة على الأقل');return;}
+ if(vehicles.some(v=>!Number.isInteger(Number(v.capacity))||Number(v.capacity)<1)){toast('فيه عربية سعتها غير مسجلة؛ أكمل بياناتها من إدارة الأسطول');return;}
  const bookings=(db.bookings||[]).filter(b=>ids.includes(b.dbId));
- if(!bookings.length){toast('اختار حجز واحد على الأقل');return;}
- const pax=bookings.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
- if(pax>Number(vehicle.capacity)){toast('عدد الركاب أكبر من سعة العربية؛ قسّم الحجوزات على عربيات أخرى');return;}
- const byHotel=new Map();
- bookings.forEach(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);if(!h||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined)return;const key=h.id;const old=byHotel.get(key)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(key,old);});
- if(byHotel.size!==new Set(bookings.map(b=>b.hotel_id)).size){toast('فيه فندق أو أكثر من غير إحداثيات معتمدة؛ راجع مواقع الفنادق الأول');return;}
- const stops=[...byHotel.values()];
- if(stops.length<2){toast('لازم محطتين مختلفتين على الأقل لحساب مسار طرق');return;}
- const coords=stops.map(x=>Number(x.hotel.longitude)+','+Number(x.hotel.latitude)).join(';');
- result.innerHTML='<div class="notice">جاري حساب ترتيب المحطات والمسار على شبكة الطرق…</div>';
+ if(bookings.length!==ids.length){toast('بعض الحجوزات لم تعد متاحة؛ حدّث الشاشة');return;}
+ const hotelById=new Map((db.hotels||[]).map(h=>[h.id,h]));
+ if(bookings.some(b=>{const h=hotelById.get(b.hotel_id);return !h||h.geocode_status!=='verified'||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined;})){toast('لازم تعتمد إحداثيات كل الفنادق المختارة الأول');return;}
+ const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0}));
+ const sorted=[...bookings].sort((a,b)=>{
+  const pa=Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0),pb=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);
+  return pb-pa||String(a.pickup_time||'').localeCompare(String(b.pickup_time||''));
+ });
+ for(const booking of sorted){
+  const count=Number(booking.adults||0)+Number(booking.children||0)+Number(booking.infants||0);
+  const choices=bins.filter(x=>x.pax+count<=Number(x.vehicle.capacity)).sort((a,b)=>(a.pax/Number(a.vehicle.capacity))-(b.pax/Number(b.vehicle.capacity)));
+  if(!choices.length){toast('السعات المختارة لا تكفي كل الركاب. اختار عربيات إضافية أو راجع السعات.');return;}
+  choices[0].bookings.push(booking);choices[0].pax+=count;
+ }
+ const used=bins.filter(x=>x.bookings.length);
+ if(used.some(x=>new Set(x.bookings.map(b=>b.hotel_id)).size<2)){toast('توزيع إحدى العربيات يحتوي على فندق واحد فقط. لا يمكن حساب طريق فعلي دون نقطة انطلاق/ميناء معتمدة أو محطة ثانية. اختار عربيات أقل أو عدّل الحجوزات.');return;}
+ result.innerHTML='<div class="notice">جاري حساب مسار كل عربية على شبكة الطرق…</div>';
  try{
-  const url='https://router.project-osrm.org/trip/v1/driving/'+coords+'?source=first&destination=last&roundtrip=false&overview=full&geometries=geojson&steps=false';
-  const response=await fetch(url);if(!response.ok)throw new Error('خدمة الطرق غير متاحة حاليًا');const data=await response.json();
-  if(data.code!=='Ok'||!data.trips?.[0]||!data.waypoints)throw new Error('تعذر إيجاد مسار طرق متصل بين المحطات المختارة');
-  const ordered=data.waypoints.map((w,i)=>({stop:stops[i],waypoint:w})).sort((a,b)=>a.waypoint.waypoint_index-b.waypoint.waypoint_index);
-  const trip=data.trips[0],km=(trip.distance/1000).toFixed(1),mins=Math.round(trip.duration/60);
+  const routePlans=[];
+  for(const bin of used){
+   const byHotel=new Map();
+   bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id);const old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(h.id,old);});
+   const stops=[...byHotel.values()];
+   const coords=stops.map(x=>Number(x.hotel.longitude)+','+Number(x.hotel.latitude)).join(';');
+   const url='https://router.project-osrm.org/trip/v1/driving/'+coords+'?source=first&destination=last&roundtrip=false&overview=full&geometries=geojson&steps=false';
+   const response=await fetch(url);if(!response.ok)throw new Error('خدمة الطرق غير متاحة حاليًا');const data=await response.json();
+   if(data.code!=='Ok'||!data.trips?.[0]||!data.waypoints)throw new Error('تعذر حساب مسار إحدى العربيات على الطرق');
+   const ordered=data.waypoints.map((w,i)=>({stop:stops[i],waypoint:w})).sort((a,b)=>a.waypoint.waypoint_index-b.waypoint.waypoint_index);
+   const trip=data.trips[0];
+   routePlans.push({vehicleId:bin.vehicle.id,vehicleName:bin.vehicle.vehicle_name,capacity:Number(bin.vehicle.capacity),pax:bin.pax,bookings:bin.bookings,ordered,geometry:trip.geometry,distance:Math.round(trip.distance),duration:Math.round(trip.duration)});
+  }
   if(dispatchMapInstance&&dispatchRouteLayer){dispatchMapInstance.removeLayer(dispatchRouteLayer);dispatchRouteLayer=null;}
-  if(dispatchMapInstance){dispatchRouteLayer=L.geoJSON(trip.geometry,{style:{color:'#18c6d8',weight:5,opacity:.9}}).addTo(dispatchMapInstance);dispatchMapInstance.fitBounds(dispatchRouteLayer.getBounds(),{padding:[30,30]});}
-  result.innerHTML='<div class="card"><h3>المسار المقترح · غير معتمد</h3><div class="grid"><div class="metric"><div class="label">إجمالي الركاب</div><strong>'+pax+'/'+vehicle.capacity+'</strong></div><div class="metric"><div class="label">مسافة الطرق</div><strong>'+km+' كم</strong></div><div class="metric"><div class="label">زمن القيادة التقديري</div><strong>'+mins+' دقيقة</strong></div></div><h4>ترتيب المحطات المقترح</h4><ol>'+ordered.map((x,i)=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol><div class="notice">دي معاينة أولية من OSRM العام، وليست توزيعًا محفوظًا أو معتمدًا. راجع اتجاه الرحلة ومواعيد الاستقبال قبل اعتمادها.</div></div>';
-  dispatchPreview={tripId,vehicleId:vehicle.id,bookingIds:ordered.flatMap(x=>x.stop.bookings.map(b=>b.dbId)),geometry:trip.geometry,distance:Math.round(trip.distance),duration:Math.round(trip.duration),pax,capacity:Number(vehicle.capacity)};
-  result.innerHTML+='<div class="actions"><button class="btn" id="saveSuggestedRoute">حفظ المقترح في النظام</button></div><p class="footnote">الحفظ ينشئ حالة «مقترح» فقط، ولا يعتمد المسار ولا يرسل تعليمات للسائق.</p>';
+  if(dispatchMapInstance){
+   dispatchRouteLayer=L.layerGroup().addTo(dispatchMapInstance);
+   const colors=['#18c6d8','#8b75e8','#d7a84b','#2c9b82','#e17a9a'];
+   routePlans.forEach((p,i)=>L.geoJSON(p.geometry,{style:{color:colors[i%colors.length],weight:5,opacity:.9}}).addTo(dispatchRouteLayer));
+   const bounds=dispatchRouteLayer.getBounds();if(bounds.isValid())dispatchMapInstance.fitBounds(bounds,{padding:[30,30]});
+  }
+  dispatchPreview={tripId,routes:routePlans.map(p=>({vehicleId:p.vehicleId,bookingIds:p.bookings.map(b=>b.dbId),geometry:p.geometry,distance:p.distance,duration:p.duration,pax:p.pax,capacity:p.capacity}))};
+  result.innerHTML='<div class="card"><h3>توزيع متعدد العربيات · مقترح غير معتمد</h3><div class="grid">'+routePlans.map(p=>'<div class="metric"><div class="label">'+escapeHtml(p.vehicleName)+'</div><strong>'+p.pax+'/'+p.capacity+' راكب</strong><div>'+ (p.distance/1000).toFixed(1)+' كم · '+Math.round(p.duration/60)+' دقيقة تقديريًا</div><small>'+p.ordered.length+' محطات</small></div>').join('')+'</div>'+routePlans.map(p=>'<h4>'+escapeHtml(p.vehicleName)+' · ترتيب المحطات</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol>').join('')+'<div class="notice">المسارات مستقلة لكل عربية، والزمن تقديري من OSRM العام. نقطة الميناء غير مضافة لأن موقع انطلاق معتمد لم يُسجل بعد.</div></div>'+
+  '<div class="actions"><button class="btn" id="saveSuggestedRoute">حفظ كل المقترحات معًا</button></div><p class="footnote">الحفظ عملية واحدة ذرّية: إما تُحفظ كل العربيات ومقترحاتها، أو لا يُحفظ أي جزء. الحالة تظل «مقترح» وغير معتمدة.</p>';
   document.getElementById('saveSuggestedRoute').onclick=saveSuggestedDispatchRoute;
- }catch(err){result.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
+ }catch(err){dispatchPreview=null;result.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
 }
 async function saveSuggestedDispatchRoute(){
- if(currentRole!=='manager'&&currentRole!=='operations'){toast('حفظ مقترح التوزيع متاح للمدير والتشغيل فقط');return;}
- if(!dispatchPreview){toast('احسب المسار الأول');return;}
+ if(currentRole!=='manager'&&currentRole!=='operations'){toast('حفظ مقترحات التوزيع متاح للمدير والتشغيل فقط');return;}
+ if(!dispatchPreview?.routes?.length){toast('احسب التوزيع الأول');return;}
  const p=dispatchPreview;
- const btn=document.getElementById('saveSuggestedRoute');if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ المقترح...';}
+ const btn=document.getElementById('saveSuggestedRoute');if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ كل المقترحات...';}
  try{
-  const r=await sb.rpc('create_dispatch_route_suggestion',{p_trip_id:p.tripId,p_vehicle_id:p.vehicleId,p_booking_ids:p.bookingIds,p_route_geometry:p.geometry,p_total_distance_m:p.distance,p_estimated_duration_s:p.duration,p_passenger_total:p.pax,p_capacity_snapshot:p.capacity,p_notes:'OSRM public preview; requires human review before approval'});
+  const payload=p.routes.map(r=>({vehicle_id:r.vehicleId,booking_ids:r.bookingIds,geometry:r.geometry,distance_m:r.distance,duration_s:r.duration,passenger_total:r.pax,capacity_snapshot:r.capacity}));
+  const r=await sb.rpc('create_multi_vehicle_dispatch_suggestions',{p_trip_id:p.tripId,p_routes:payload});
   if(r.error)throw r.error;
   dispatchPreview=null;
   await refreshRemote();
-  toast('تم حفظ مقترح المسار فقط — لم يتم اعتماده');
+  toast('تم حفظ مقترحات كل العربيات — ما زالت غير معتمدة');
  }catch(err){
-  toast('تعذر حفظ المقترح: '+(err.message||err));
-  if(btn){btn.disabled=false;btn.textContent='حفظ المقترح في النظام';}
+  toast('تعذر حفظ التوزيع: '+(err.message||err));
+  if(btn){btn.disabled=false;btn.textContent='حفظ كل المقترحات معًا';}
  }
 }
 async function toggleFleetVehicle(id,active){
