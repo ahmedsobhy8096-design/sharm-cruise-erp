@@ -222,7 +222,7 @@ if(page==='inventory'){
 if(page==='transfers'){
  const assignedByBooking={};
  db.transfers.filter(t=>t.bookingId&&t.status!=='cancelled').forEach(t=>assignedByBooking[t.bookingId]=(assignedByBooking[t.bookingId]||0)+Number(t.pax||0));
- const candidates=db.bookings.filter(b=>b.dbId&&Number(b.paxTotal||0)>(assignedByBooking[b.dbId]||0));
+ const candidates=db.bookings.filter(b=>b.dbId&&!['cancelled','ملغي','no_show'].includes(b.status)&&Number(b.paxTotal||0)>(assignedByBooking[b.dbId]||0));
  const vehicles=db.vehicles||[];
  const groups=db.transfers.reduce((a,t)=>{const k=t.area||'غير محددة المنطقة';(a[k]=a[k]||[]).push(t);return a;},{});
  const assignedPax=db.transfers.filter(t=>t.status!=='cancelled').reduce((n,t)=>n+Number(t.pax||0),0);
