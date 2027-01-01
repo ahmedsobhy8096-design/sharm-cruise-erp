@@ -426,20 +426,21 @@ async function previewDispatchRoute(tripId){
   for(const bin of used){
    const byHotel=new Map();
    bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id),old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(h.id,old);});
-   const stops=[...byHotel.values()].map(stop=>({...stop,bookings:[...stop.bookings].sort((a,b)=>String(a.pickup_time||'').localeCompare(String(b.pickup_time||'')))})).sort((a,b)=>String(a.bookings[0].pickup_time||'').localeCompare(String(b.bookings[0].pickup_time||'')));
-   // No vehicle origin is known or assumed. Pickup-time order is fixed by operations;
-   // the first hotel is the first routed point and Watanya Marina is the final outbound point.
-   const outOrdered=stops.map(stop=>({stop}));
+   const stops=[...byHotel.values()];
+   // Pickup time is optional booking information, not a dispatch-order rule.
+   // Optimize the hotel sequence on the road network and finish at the marina.
    const outboundCoords=[...stops.map(x=>Number(x.hotel.longitude)+','+Number(x.hotel.latitude)),marina.longitude+','+marina.latitude].join(';');
-   const outUrl='https://router.project-osrm.org/route/v1/driving/'+outboundCoords+'?overview=full&geometries=geojson&steps=false';
-   const outResponse=await fetch(outUrl);if(!outResponse.ok)throw new Error('تعذر حساب خط تجميع الركاب إلى المارينا');
-   const outData=await outResponse.json();if(outData.code!=='Ok'||!outData.routes?.[0])throw new Error('خدمة الطرق لم تجد مسارًا متصلًا من الفنادق إلى وطنية مارينا');
+   const outUrl='https://router.project-osrm.org/trip/v1/driving/'+outboundCoords+'?roundtrip=false&source=any&destination=last&overview=full&geometries=geojson&steps=false';
+   const outResponse=await fetch(outUrl);if(!outResponse.ok)throw new Error('تعذر حساب ترتيب الفنادق إلى المارينا');
+   const outData=await outResponse.json();if(outData.code!=='Ok'||!outData.trips?.[0]||!Array.isArray(outData.waypoints)||outData.waypoints.length!==stops.length+1)throw new Error('خدمة الطرق لم تستطع ترتيب الفنادق جغرافيًا حتى وطنية مارينا');
+   const outOrdered=stops.map((stop,index)=>({stop,waypointIndex:outData.waypoints[index].waypoint_index})).sort((a,b)=>a.waypointIndex-b.waypointIndex);
+   const outboundRoute=outData.trips[0];
    const returnStops=[...outOrdered].reverse();
    const returnCoords=[marina.longitude+','+marina.latitude,...returnStops.map(x=>Number(x.stop.hotel.longitude)+','+Number(x.stop.hotel.latitude))].join(';');
    const retUrl='https://router.project-osrm.org/route/v1/driving/'+returnCoords+'?overview=full&geometries=geojson&steps=false';
    const retResponse=await fetch(retUrl);if(!retResponse.ok)throw new Error('تعذر حساب خط العودة من المارينا إلى الفنادق');
    const retData=await retResponse.json();if(retData.code!=='Ok'||!retData.routes?.[0])throw new Error('خدمة الطرق لم تجد مسار العودة لإحدى السيارات');
-   const outTrip=outData.routes[0],retTrip=retData.routes[0];
+   const outTrip=outboundRoute,retTrip=retData.routes[0];
    routePlans.push({
     vehicleId:bin.vehicle.id,vehicleName:bin.vehicle.vehicle_name,capacity:Number(bin.vehicle.capacity),pax:bin.pax,bookings:bin.bookings,
     ordered:outOrdered,returnStops,geometry:outTrip.geometry, distance:Math.round(outTrip.distance),duration:Math.round(outTrip.duration),
