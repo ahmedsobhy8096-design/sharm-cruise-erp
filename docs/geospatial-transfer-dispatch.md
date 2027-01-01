@@ -1,13 +1,13 @@
 # SHARM CRUISE — Geospatial Transfer Dispatch
 
 ## Status
-Database foundation is applied in Supabase and versioned in this branch. The dispatcher UI, hotel geocoding review, route-provider integration and scenario tests remain follow-up implementation work. Existing booking/transfer rows were not rewritten.
+The geospatial foundation and multi-vehicle dispatch migrations are recorded in the primary Supabase project through `round_trip_dispatch_route_suggestions`. The later migration `20270102060000_marina_return_departure_time` exists on the Git branch but is **not applied** to the database. No separate Supabase development branch is currently listed, so do not apply it to the primary database as a test.
 
 ## Existing data model reused
-- `hotels`: hotel name, area and pickup notes; now has nullable latitude/longitude, geocoding status/source and verification timestamp.
+- `hotels`: hotel name, area and pickup notes; nullable latitude/longitude, geocoding status/source and verification timestamp.
 - `vehicles`: existing fleet records remain user-managed and can be added/activated at any time; optional driver details and notes were added.
 - `transfers`: booking-to-vehicle assignment remains the operational record; route plan and stop-sequence fields were added.
-- `dispatch_route_plans`: stores a versioned route proposal/snapshot per trip, vehicle and leg, including ordered stops, geometry, distance, ETA, passenger/capacity snapshot and warnings.
+- `dispatch_route_plans`: stores a versioned route proposal/snapshot per trip, vehicle and leg, including ordered stops, geometry, distance, ETA, passenger/capacity snapshot and warnings. The pending migration adds `scheduled_departure_time`.
 
 ## Dispatch rules
 1. Only active vehicles are candidates. Never assume a fixed fleet or create vehicle records automatically.
@@ -20,60 +20,24 @@ Database foundation is applied in Supabase and versioned in this branch. The dis
 
 ## Mapping and provider plan
 - Map display can use OpenStreetMap tiles and Leaflet for the first no-billing prototype.
-- Road routing can use a replaceable provider adapter. Google Maps Routes API can be enabled later with a server-side API key and budget controls; no Google key, paid service or billing change is created by this migration.
+- Road routing can use a replaceable provider adapter. Google Maps Routes API can be enabled later with a server-side API key and budget controls; no Google key, paid service or billing change is created by these migrations.
 - Google Earth is useful for visual inspection/KML export, but road-distance and ETA calculations must come from a road-routing engine.
 - Hotel coordinates must be geocoded as candidates and manually verified before they affect automatic dispatch. Name-only matches must never be silently accepted.
 
-## Required next steps
-1. Import the supplied hotel list through a reviewed name/area matching pass; preserve source names and aliases.
-2. Geocode each hotel and review duplicates/ambiguous names; record verified coordinates.
-3. Build dispatch screen with map, active fleet, seats remaining, pickup windows and route warnings.
-4. Implement clustering and route ordering against road-network distances; allow manual vehicle and stop reassignment.
-5. Test capacity edge cases, same-area road separation, time-window conflicts, U-turn/backtracking, missing coordinates and vehicle deactivation.
+## Route and save behavior
+- The dispatcher supports selecting active vehicles that the user has entered; it does not assume a fixed fleet.
+- Each vehicle gets its own outbound route and return route. Outbound ordering starts with the earliest Pickup Time hotel and ends at Watanya Marina. Return ordering starts at Watanya Marina and visits the same vehicle's passenger hotels.
+- The return departure is fixed at **21:00 (9:00 PM)**. The pending migration `20270102060000_marina_return_departure_time` adds `scheduled_departure_time` and writes `21:00` for return plans. This is in branch source only until applied to an isolated development database.
+- The multi-vehicle round-trip RPC calls the outbound saver and then inserts return plans within the same PostgreSQL function invocation. With an uncaught exception, PostgreSQL rolls back the statement transaction, including the outbound writes; therefore the function is transactionally atomic at the database-call level. This has not yet been proven by an executed rollback test in an isolated database.
+- OSRM output is a public-service estimate and must be reviewed; it is not a guaranteed dispatch ETA or production SLA.
+- Photon marina matching must be reviewed before the matched coordinates are treated as verified. Do not silently accept an ambiguous match.
+- No live route-save scenario has been run with real verified hotel coordinates and active fleet data. Do not claim live operational validation.
 
-
-## المرحلة التالية: معاينة مسار الطرق
-
-- أضيفت شاشة اختيار رحلة وحجوزات مؤكدة، مع اختيار سيارة نشطة من الأسطول.
-- يتم رفض المعاينة إذا كانت سعة السيارة غير مسجلة أو كان عدد الركاب أكبر من السعة.
-- يتم تجميع الحجوزات في محطات حسب الفندق، ولا يسمح بحساب المسار إذا كان أحد الفنادق بلا إحداثيات موثقة.
-- تستخدم المعاينة خدمة OSRM العامة `/trip/v1/driving` لترتيب المحطات على شبكة الطرق وإرجاع هندسة الطريق والمسافة وزمن القيادة التقديري.
-- المسار المعروض اقتراح غير معتمد ولا يُحفظ ولا يغيّر سجلات `transfers` في هذه المرحلة. خدمة OSRM العامة تجريبية وليست ضمان تشغيل إنتاجي.
-- لم تُختبر نتيجة طريق حقيقية بعد؛ قاعدة البيانات وقت التنفيذ بها 14 فندقًا بلا إحداثيات و0 سيارات. يلزم إدخال مواقع مؤكدة وسيارات فعلية قبل اختبار سيناريو حي.
-- لا يتم افتراض نقطة الميناء أو إضافة محطة انطلاق غير موثقة، لذلك معاينة المسار الحالية تربط محطات الفنادق المختارة فقط.
-
-
-## حفظ المقترح وربطه بسجلات الترانسفير
-
-- أضيفت دالة قاعدة بيانات ذرّية `create_dispatch_route_suggestion` بصلاحية المدير والتشغيل فقط.
-- تعيد الدالة التحقق من الرحلة والحجوزات المؤكدة والفنادق ذات الإحداثيات المعتمدة والسيارة النشطة وسعتها وعدد الركاب قبل أي كتابة.
-- تحفظ سجل `dispatch_route_plans` بحالة `suggested` ومصدر `osrm`، ثم تنشئ/تحدّث سجلات `transfers` المرتبطة بالحجوزات المختارة وترتبها حسب ترتيب محطات الطريق.
-- أي ترانسفير قائم بحالة بدأت التنفيذ أو اكتمل يمنع استبداله. الحفظ لا يعتمد الخطة ولا يحولها إلى نشطة.
-- تعرض شاشة الترانسفير آخر 25 مقترحًا محفوظًا مع الرحلة والسيارة والسعة والمسافة والزمن والحالة.
-- تم التحقق من وجود الدالة في قاعدة البيانات ومنح authenticated صلاحية التنفيذ، ومن صحة ترتيب المحطات وتسلسلها.
-- لم يتم تنفيذ حفظ على بيانات تشغيل فعلية أثناء الاختبار؛ لا توجد حاليًا فنادق ذات إحداثيات معتمدة، لذلك لا يمكن تنفيذ سيناريو طريق حي حتى تدخل مواقع مؤكدة.
-
-
-## توزيع متعدد السيارات
-
-- أضيفت واجهة لاختيار أكثر من سيارة نشطة وتحديد الحجوزات المراد توزيعها.
-- يوزع النظام مجموعات الفنادق أولًا مع مراعاة سعة كل سيارة والقرب الجغرافي التقريبي بين الفنادق، ثم يستخدم OSRM لترتيب محطات كل سيارة على شبكة الطرق.
-- تظهر معاينة مستقلة لكل سيارة: الركاب/السعة، المسافة، الزمن التقديري، وترتيب الفنادق.
-- الحفظ يتم عبر RPC واحدة ذرّية `create_multi_vehicle_dispatch_suggestions`: كل الخطط وسجلات الترانسفير تحفظ معًا أو تتراجع كلها عند فشل أي تحقق.
-- يمنع RPC تكرار الحجز بين السيارات، أو استخدام سيارة غير نشطة/بسعة غير مسجلة، أو تجاوز السعة، أو استبدال ترانسفير بدأ تنفيذه.
-- يحتفظ كل مسار بحالة `suggested` فقط؛ لا يوجد اعتماد تلقائي أو إرسال للسائق.
-- هذا توزيع جغرافي تقريبي أولي وليس solver متكاملًا لتقليل زمن الأسطول؛ كما أن نقطة الميناء غير متاحة بعد، لذلك لا يمكن حساب رحلة كاملة من الميناء إلى الفنادق.
-
-
-## نقطة التجمع الثابتة ومسارا الذهاب والعودة
-
-- نقطة التشغيل الثابتة هي **وطنية مارينا – شرم الشيخ (Watanya Marina)**، ويُستخدم مرجع الموقع المنشور V72C+XM5، Sharm El Sheikh 2, South Sinai.
-- لا توجد نقطة بداية ثابتة أو معروفة للعربية، ولا تُضاف نقطة انطلاق افتراضية.
-- لكل سيارة خطان منفصلان:
-  1. **ذهاب التجميع:** أول فندق حسب Pickup Time ثم الفنادق التالية بالترتيب التشغيلي ثم وطنية مارينا كآخر نقطة لتسليم الركاب للمركب.
-  2. **العودة بعد الرحلة:** الانطلاق من وطنية مارينا ثم توصيل نفس ركاب السيارة إلى فنادقهم.
-- تعرض الواجهة الخط المتصل للذهاب والخط المتقطع للعودة، مع مسافة وزمن تقديري مستقل لكل خط.
-- تُطلب إحداثيات المارينا من خدمة Photon وقت المعاينة، ولا تُستخدم إحداثيات افتراضية إذا لم يتم العثور على نتيجة تطابق وطنية/Watanya في شرم الشيخ.
-- تحفظ RPC خطط الذهاب والعودة؛ خطة الذهاب تربط سجلات transfers، وخطة العودة تسجل كـ leg='return'. **تنبيه:** تنفيذ RPC الحالي ليس ذريًا بالكامل؛ يحفظ الذهاب أولًا ثم العودة، ولذلك يجب إصلاحه قبل وصف العملية بأنها معاملة واحدة مضمونة التراجع.
-- ترتيب العودة الحالي يعكس ترتيب محطات التجميع كبداية عملية، ويظل اقتراحًا قابلًا للمراجعة حسب أوقات انتهاء الرحلة وطلبات النزول الفعلية.
-- موعد تحرك عربيات العودة من وطنية مارينا ثابت عند **21:00 (9:00 مساءً)**. تم إضافة `scheduled_departure_time` إلى `dispatch_route_plans` وتسجيل `21:00` في خطط العودة، مع إظهار الموعد في معاينة التشغيل. لم يتم افتراض موعد وصول العربيات إلى المارينا قبل التحرك.
+## Verification still required
+1. Create or obtain an approved isolated Supabase development database/branch without incurring an unapproved subscription or cost.
+2. Apply the pending migration there and verify the column and function definition.
+3. Run rollback tests with disposable test data, including a deliberately invalid return leg after outbound creation; verify no outbound or return plan or transfer rows remain.
+4. Verify the marina coordinate match manually.
+5. Test capacity, duplicate bookings, inactive vehicles, missing/unverified hotel coordinates, pickup-time ordering and return stop sequence.
+6. Confirm saved return plans visibly show the scheduled 21:00 departure, not only the preview.
+7. Do not merge or deploy to production without the user's explicit approval.
