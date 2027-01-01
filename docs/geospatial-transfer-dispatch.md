@@ -27,7 +27,7 @@ The geospatial foundation and multi-vehicle dispatch migrations are recorded in 
 ## Route and save behavior
 - The dispatcher supports selecting active vehicles that the user has entered; it does not assume a fixed fleet.
 - Each vehicle gets its own outbound route and return route. Outbound ordering starts with the earliest Pickup Time hotel and ends at Watanya Marina. Return ordering starts at Watanya Marina and visits the same vehicle's passenger hotels.
-- The return departure is fixed at **21:00 (9:00 PM)**. The pending migration `20270102060000_marina_return_departure_time` adds `scheduled_departure_time` and writes `21:00` for return plans. This is in branch source only until applied to an isolated development database.
+- Return departure time is **not hard-coded in the system**. Drivers receive the trip timing through the established operations/driver communication process; the route plan only describes the return route from Watanya Marina to the same vehicle's passenger hotels. Do not add a fixed return departure time unless operations explicitly requests one for a particular trip.
 - The multi-vehicle round-trip RPC calls the outbound saver and then inserts return plans within the same PostgreSQL function invocation. With an uncaught exception, PostgreSQL rolls back the statement transaction, including the outbound writes; therefore the function is transactionally atomic at the database-call level. This has not yet been proven by an executed rollback test in an isolated database.
 - OSRM output is a public-service estimate and must be reviewed; it is not a guaranteed dispatch ETA or production SLA.
 - Photon marina matching must be reviewed before the matched coordinates are treated as verified. Do not silently accept an ambiguous match.
@@ -39,5 +39,5 @@ The geospatial foundation and multi-vehicle dispatch migrations are recorded in 
 3. Run rollback tests with disposable test data, including a deliberately invalid return leg after outbound creation; verify no outbound or return plan or transfer rows remain.
 4. Verify the marina coordinate match manually.
 5. Test capacity, duplicate bookings, inactive vehicles, missing/unverified hotel coordinates, pickup-time ordering and return stop sequence.
-6. Confirm saved return plans visibly show the scheduled 21:00 departure, not only the preview.
+6. Confirm saved return plans display the return leg clearly without imposing a fixed departure time.
 7. Do not merge or deploy to production without the user's explicit approval.
