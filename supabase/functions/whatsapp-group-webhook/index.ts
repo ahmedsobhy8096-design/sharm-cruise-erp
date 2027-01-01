@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (caseReadError) errors.push(caseReadError.message);
       else {
-        const combined = [priorCase?.raw_summary, row.message_text].filter(Boolean).join("\\n");
+        const combined = [priorCase?.raw_summary, row.message_text].filter(Boolean).join("\n");
         const merged = parseIntakeText(combined);
         const { error: caseUpdateError } = await db.from("whatsapp_intake_cases").update({
           trip_date: merged.date || null, office_name: merged.office || null, hotel_name: merged.hotel || null,
