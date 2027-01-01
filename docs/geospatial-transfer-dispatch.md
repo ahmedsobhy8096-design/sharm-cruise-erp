@@ -29,7 +29,7 @@ At the latest check, the primary database contained 14 hotel records, all with `
 - No Google Maps API key, paid routing service, subscription, domain purchase or billing change has been created.
 
 ## Branch and deployment status
-The geospatial implementation is on `feature/geospatial-transfer-dispatch`. That branch and `main` have diverged (39 commits ahead and 15 behind at the last comparison). The feature branch has not been merged or deployed to the main GitHub Pages app. Do not claim the live app contains this dispatcher until the branch changes have been safely reconciled and deployment succeeds.
+The geospatial implementation has been ported to `feature/geospatial-transfer-dispatch-integrated`, created directly from the current `main` head. It is 14 commits ahead and 0 behind at the latest comparison. Draft PR #6 is open for review; it has not been merged or deployed to the main GitHub Pages app. The earlier diverged draft PR #5 was closed without merging. Do not claim the live app contains this dispatcher until PR #6 is reviewed, merged, and deployment succeeds.
 
 ## Remaining verification
 1. Reconcile the feature branch with main without losing the latest booking, finance, security and fleet changes.
