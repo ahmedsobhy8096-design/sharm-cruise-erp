@@ -43,6 +43,8 @@ jobs:
           return_capacity = Path("supabase/migrations/20270101231000_support_return_leg_capacity_and_complimentary_passengers.sql").read_text(encoding="utf-8")
           assert "geocode_status==='verified'" in html
           assert "searchHotelGeoCandidates" in html
+          assert "map.on('click'" in html
+          assert "اختيار يدوي من الخريطة" in html
           assert "outbound_hotel_ids" in html
           assert "approve_dispatch_route_plan" in html
           assert "ordered_hotel_ids" in sql
