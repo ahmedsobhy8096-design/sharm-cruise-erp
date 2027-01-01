@@ -1,0 +1,50 @@
+name: Validate geospatial transfer dispatch
+on:
+  push:
+    branches:
+      - feature/geospatial-transfer-dispatch
+  pull_request:
+    branches:
+      - main
+jobs:
+  validate-dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check inline browser JavaScript
+        run: |
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)</script>', html, re.I)
+          if not scripts:
+              raise SystemExit("No inline browser scripts found")
+          for i, source in enumerate(scripts):
+              path = Path(f"/tmp/sharm-inline-{i}.js")
+              path.write_text(source, encoding="utf-8")
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Validated {len(scripts)} inline script block(s)")
+          PY
+      - name: Check dispatch safeguards
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          sql = Path("supabase/migrations/20270101225818_preserve_osrm_hotel_stop_order_and_cancel_stale_dispatch_suggestions.sql").read_text(encoding="utf-8")
+          assert "geocode_status==='verified'" in html
+          assert "searchHotelGeoCandidates" in html
+          assert "outbound_hotel_ids" in html
+          assert "approve_dispatch_route_plan" in html
+          assert "ordered_hotel_ids" in sql
+          assert "status='cancelled'" in sql
+          assert "scheduled_departure_time" not in sql
+          assert "time '21:00'" not in sql.lower()
+          print("Dispatch data, stop-order, stale-plan, approval and no-fixed-return-time checks passed")
+          PY
