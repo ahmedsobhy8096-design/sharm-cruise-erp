@@ -14,10 +14,12 @@ Audit date: 2027-01-01
 - Added `bookings.customer_language` with a four-language constraint.
 - Updated `create_booking_atomic(jsonb)` with manager authorization, required trip/boat checks, passenger validation, currency validation, and atomic booking + transfer + optional collection creation.
 - Added covering indexes for nine previously unindexed foreign keys, plus the traffic staging matched-booking reference.
+- Registered the four migrations with Supabase migration history; the pickup-time reconciliation is also registered as a separate migration.
 - Rewrote RLS expressions that call `current_staff_role()` to use a scalar subquery, preserving the existing authorization predicate while allowing statement-level evaluation.
 
 ## 31-Dec-2026 traffic workbook
 - 22 source rows remain in protected staging; 20 are matched to 10 existing live bookings.
+- Restored five missing pickup times (bookings SC-12, SC-13, SC-20, SC-23 and SC-24) from uniquely matched source values. Left NAAMA VIEW and the two MARINE bookings blank because the workbook did not provide an unambiguous time.
 - The two source sheets are alternate versions, not two sets of new bookings.
 - Two rows have a hotel conflict: the HADABA version links to existing booking SC-24; the DIVE INN version remains unresolved.
 - No new bookings were imported from the workbook. The batch remains `needs_reconciliation` until the hotel and the five-versus-three transfer-group difference are resolved.
