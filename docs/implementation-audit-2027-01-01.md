@@ -11,12 +11,13 @@
 - Supabase project `sharm-cruise` is active and healthy in EU Central.
 - The database has 16 bookings, 2 trips, 3 boats, 10 offices and 14 hotels.
 - Current counts at audit time: 0 transfer rows, 0 invoices and 0 payments.
-- The 31-Dec-2026 workbook is staged as 22 rows in protected staging tables. It is not imported into live bookings; the source workbook contains unresolved hotel/transfer grouping differences. Do not auto-import until reconciled.
+- Reconciled 20 of 22 staged workbook rows to 10 existing live bookings by trip date, office, hotel and passenger split; the two source sheets are alternate copies, not 20 new bookings. One of the two conflict rows (HADABA) also links to existing booking SC-24; the DIVE INN alternative remains unmatched. The batch remains `needs_reconciliation` and no new live booking was created.
 
 ## Remaining blockers / not claimed as complete
 - Existing 16 bookings have no transfer rows; pickup time is missing from many records. Historical/ambiguous rows must be reconciled before creating operational transfer allocations.
+- The 31-Dec workbook contains 11 bookings in each of two alternate sheets; the transfer annotations differ (five groups versus three). Two extra live bookings (MARINE) do not appear in either sheet and were left untouched.
 - The current account has not completed a live authenticated UI booking round-trip test; the SQL function and UI syntax were verified, but a real booking was not created as a test.
-- The database advisors report: leaked-password protection disabled; two RLS-protected traffic staging tables have no policies (intentional isolation, but must be reviewed); nine foreign keys without covering indexes; several RLS policy performance warnings.
+- Added all nine missing foreign-key indexes identified by the performance advisor. Remaining advisor findings: leaked-password protection disabled; two RLS-protected traffic staging tables have no policies (intentional isolation, but must be reviewed); several RLS policy performance and multiple-permissive-policy warnings.
 - WhatsApp Inbox is manual entry/review; automatic group ingestion still needs an approved WhatsApp Business API provider and webhook.
 - Private repository visibility, auth signup lock-down, backups/restore, full role matrix and end-to-end tests still require completion.
 
