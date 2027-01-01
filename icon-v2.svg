@@ -1,50 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-label="SHARM CRUISE luxury crystal yacht">
 <defs>
- <linearGradient id="night" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#030d22"/><stop offset=".48" stop-color="#092f50"/><stop offset="1" stop-color="#24154e"/></linearGradient>
- <radialGradient id="aura"><stop stop-color="#28e8ee" stop-opacity=".72"/><stop offset=".48" stop-color="#2c9dd9" stop-opacity=".2"/><stop offset="1" stop-color="#2c9dd9" stop-opacity="0"/></radialGradient>
- <linearGradient id="hull" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#f4ffff"/><stop offset=".18" stop-color="#77e7f6"/><stop offset=".43" stop-color="#247da9"/><stop offset=".72" stop-color="#132d65"/><stop offset="1" stop-color="#9b75ed"/></linearGradient>
- <linearGradient id="deck" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8ffff"/><stop offset=".4" stop-color="#9de9f7"/><stop offset="1" stop-color="#5369b5"/></linearGradient>
- <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#fff0b6"/><stop offset=".5" stop-color="#d6a84e"/><stop offset="1" stop-color="#fff1c1"/></linearGradient>
- <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#33fff0"/><stop offset=".5" stop-color="#5d9dff"/><stop offset="1" stop-color="#d06cff"/></linearGradient>
- <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
+ <linearGradient id="hull" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e9fbff"/><stop offset=".18" stop-color="#4bd8ff"/><stop offset=".42" stop-color="#073c78"/><stop offset=".72" stop-color="#07172f"/><stop offset="1" stop-color="#36dfff"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".92"/><stop offset=".25" stop-color="#7ceaff" stop-opacity=".52"/><stop offset=".6" stop-color="#1a78c2" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity=".78"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff4bd"/><stop offset=".35" stop-color="#d69a36"/><stop offset=".62" stop-color="#fff0a1"/><stop offset="1" stop-color="#8a4b12"/></linearGradient>
+ <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#0875c9"/><stop offset=".5" stop-color="#5cf7ff"/><stop offset="1" stop-color="#1649a0"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
 </defs>
-<rect width="512" height="512" rx="100" fill="url(#night)"/>
-<circle cx="278" cy="238" r="230" fill="url(#aura)"/>
-<path d="M35 160 L130 118 L83 181 L171 150 L102 219 L42 210Z" fill="#24e9ee" opacity=".28" filter="url(#soft)"/>
-<path d="M350 70 L478 38 L416 116 L489 105 L397 176 L434 117Z" fill="#b76bff" opacity=".3" filter="url(#soft)"/>
-<g fill="none" stroke="url(#neon)" stroke-linecap="round" filter="url(#glow)">
- <path d="M48 300 Q110 253 166 285" stroke-width="5"/>
- <path d="M350 267 Q414 224 469 258" stroke-width="5"/>
- <path d="M56 340 Q120 310 160 332" stroke-width="3"/>
- <path d="M367 337 Q424 300 468 319" stroke-width="3"/>
-</g>
-<g opacity=".7" fill="none" stroke="#8cefff">
- <path d="M72 90l24 12-18 21 31-5" stroke-width="3"/>
- <path d="M405 197l22-10-8 27 27-12" stroke-width="3"/>
- <path d="M91 245l-18 12 23 8" stroke-width="2"/>
-</g>
-<ellipse cx="258" cy="364" rx="190" ry="31" fill="#16d8ed" opacity=".2" filter="url(#soft)"/>
-<ellipse cx="260" cy="356" rx="176" ry="19" fill="none" stroke="#39e7f0" stroke-width="3" opacity=".9" filter="url(#glow)"/>
-<!-- sculpted futuristic yacht -->
-<path d="M83 285 Q110 276 139 277 L424 277 Q406 323 369 346 Q257 381 145 346 Q105 328 83 285Z" fill="url(#hull)" stroke="#dffcff" stroke-width="4"/>
-<path d="M101 291 Q250 314 409 289" fill="none" stroke="url(#gold)" stroke-width="5"/>
-<path d="M128 278 L166 225 Q179 211 199 211 L328 211 Q351 216 369 278Z" fill="url(#deck)" stroke="#f4ffff" stroke-width="4"/>
-<path d="M174 220 L205 178 Q216 166 232 166 L302 166 Q321 170 336 220Z" fill="#a9f1ff" fill-opacity=".55" stroke="#e9ffff" stroke-width="4"/>
-<path d="M216 174 L238 139 Q249 128 265 128 L292 128 Q307 134 317 174Z" fill="#d7f8ff" fill-opacity=".58" stroke="#fff" stroke-width="3"/>
-<path d="M262 128 L262 83" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
-<path d="M265 88 L322 128 L265 128Z" fill="url(#gold)" stroke="#fff0bf" stroke-width="2"/>
-<path d="M154 241 L356 241" stroke="#fff" stroke-opacity=".7" stroke-width="3"/>
-<g fill="#0b3154" stroke="#a9faff" stroke-width="2">
- <path d="M176 226h37v25h-37z" rx="5"/><path d="M222 226h37v25h-37z"/><path d="M268 226h37v25h-37z"/><path d="M314 226h29v25h-29z"/>
-</g>
-<g fill="#d8ffff" filter="url(#glow)"><circle cx="194" cy="239" r="3"/><circle cx="240" cy="239" r="3"/><circle cx="286" cy="239" r="3"/><circle cx="329" cy="239" r="3"/></g>
-<path d="M112 315 Q245 355 389 315" fill="none" stroke="#a7faff" stroke-width="3" opacity=".8"/>
-<path d="M145 344 Q256 374 367 344" fill="none" stroke="url(#gold)" stroke-width="4"/>
-<path d="M183 367l-28 19 45-8M337 365l31 18-48-7" fill="none" stroke="url(#neon)" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
-<rect x="15" y="15" width="482" height="482" rx="87" fill="none" stroke="#a8f7ff" stroke-opacity=".72" stroke-width="3"/>
-<rect x="25" y="25" width="462" height="462" rx="78" fill="none" stroke="#fff" stroke-opacity=".16"/>
-<path d="M91 412 H421" stroke="#8eefff" stroke-opacity=".4"/>
-<text x="256" y="449" text-anchor="middle" font-family="Arial,sans-serif" font-size="31" font-weight="900" letter-spacing="2" fill="#f4fdff">SHARM CRUISE</text>
-<text x="256" y="473" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="4" fill="#e8c77d">DINNER CRUISE · ERP</text>
+<ellipse cx="585" cy="634" rx="480" ry="28" fill="#20cfff" opacity=".22" filter="url(#shadow)"/>
+<!-- upper decks -->
+<path d="M185 365 L230 272 Q253 230 315 215 L715 215 Q785 221 842 276 L1012 340 L1050 385 L185 385Z" fill="url(#glass)" stroke="#d8faff" stroke-width="9"/>
+<path d="M280 265 Q330 204 405 190 L690 190 Q755 200 806 256 L846 290 L260 290Z" fill="url(#glass)" stroke="#8eeaff" stroke-width="8"/>
+<path d="M382 183 L430 130 Q455 103 510 103 L674 103 Q721 111 755 160 L777 192Z" fill="url(#glass)" stroke="#e7fbff" stroke-width="8"/>
+<!-- dark panoramic windows -->
+<path d="M291 280 Q330 231 393 222 L699 222 Q755 232 795 280 L812 307 L267 307Z" fill="#061d3d" stroke="url(#gold)" stroke-width="7"/>
+<path d="M425 178 L462 137 Q480 122 520 122 L667 122 Q704 128 731 173Z" fill="#061a35" stroke="#7deaff" stroke-width="5"/>
+<g fill="#ffcf70" opacity=".95"><path d="M330 247h28v49h-28zM372 232h29v64h-29zM417 226h30v70h-30zM464 222h30v74h-30zM512 220h30v76h-30zM560 220h30v76h-30zM608 222h30v74h-30zM656 227h30v69h-30zM704 239h28v57h-28zM750 255h24v41h-24z"/></g>
+<!-- railings and deck edges -->
+<g fill="none" stroke="#f0fbff" stroke-width="7" stroke-linecap="round"><path d="M222 270L270 244 742 244 817 284"/><path d="M270 244v-25M330 244v-25M392 244v-25M454 244v-25M516 244v-25M578 244v-25M640 244v-25M702 244v-25"/><path d="M330 320L840 320 1000 366"/><path d="M355 320v-22M430 320v-22M505 320v-22M580 320v-22M655 320v-22M730 320v-22M805 320v-22"/></g>
+<!-- mast and radar -->
+<path d="M550 108L565 35 578 108M564 40L650 18M564 58L493 30" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="565" cy="29" rx="45" ry="12" fill="url(#glass)" stroke="#e8fbff" stroke-width="5"/>
+<circle cx="565" cy="28" r="7" fill="#fff" filter="url(#glow)"/>
+<!-- hull -->
+<path d="M135 378 Q300 351 470 354 L1044 364 Q1082 365 1110 388 L1048 503 Q1026 546 977 560 L360 568 Q240 561 180 510 Q142 472 135 378Z" fill="url(#hull)" stroke="#e9fbff" stroke-width="11"/>
+<path d="M150 390 Q430 369 1030 390" fill="none" stroke="url(#gold)" stroke-width="13"/>
+<path d="M170 470 Q460 520 1040 455" fill="none" stroke="#37dfff" stroke-width="8" opacity=".9" filter="url(#glow)"/>
+<path d="M200 506 Q480 555 1008 500" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/>
+<!-- crystal facets -->
+<path d="M180 405L380 372 320 548 220 506Z" fill="#7ceaff" opacity=".16"/><path d="M390 372L620 378 540 557 320 548Z" fill="#8deaff" opacity=".13"/><path d="M630 380L890 390 800 548 540 557Z" fill="#4ccfff" opacity=".13"/><path d="M900 392L1040 394 977 540 800 548Z" fill="#fff" opacity=".1"/>
+<!-- brand lettering -->
+<text x="590" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="70" font-weight="900" letter-spacing="4" fill="#fff" stroke="#09264a" stroke-width="3" paint-order="stroke">SHARM</text>
+<text x="590" y="515" text-anchor="middle" font-family="Arial,sans-serif" font-size="47" font-weight="900" letter-spacing="12" fill="url(#gold)" stroke="#56330c" stroke-width="2" paint-order="stroke">CRUISE</text>
+<!-- anchor emblem -->
+<g transform="translate(955 430)" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><circle cx="0" cy="-40" r="12"/><path d="M0 -27V55M-42 5H42M-55 28Q-38 73 0 76Q38 73 55 28M-55 28L-38 37M55 28L38 37"/></g>
+<!-- waves -->
+<path d="M80 566 Q210 520 330 572 T580 572 T850 570 T1135 555" fill="none" stroke="url(#wave)" stroke-width="22" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M110 600 Q240 565 370 600 T630 600 T900 595 T1110 584" fill="none" stroke="#a4f7ff" stroke-width="8" stroke-linecap="round"/>
+<g fill="#fff" filter="url(#glow)"><circle cx="180" cy="555" r="5"/><circle cx="245" cy="574" r="4"/><circle cx="1000" cy="566" r="5"/><circle cx="1050" cy="550" r="4"/></g>
 </svg>
