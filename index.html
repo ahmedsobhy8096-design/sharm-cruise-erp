@@ -232,18 +232,15 @@ function wireRemoteForms(){
  if(f){const cur=f.querySelector('[name="collectionCurrency"]'),amt=f.querySelector('[name="collectionAmount"]');if(cur&&amt){cur.onchange=()=>{amt.style.display=cur.value?'block':'none';if(!cur.value)amt.value='';else amt.focus();};}}
  if(f)f.onsubmit=async e=>{
   e.preventDefault();if(f.dataset.submitting==='1')return;if(currentRole!=='manager'){toast('تسجيل الحجوزات يحتاج اعتماد المدير');return;}
-  f.dataset.submitting='1';const submitBtn=f.querySelector('button[type=submit],button:not([type])');if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='جارٍ الحفظ...';}
   const x=Object.fromEntries(new FormData(f));const boat=db.boats.find(b=>b.name===x.boat);if(x.collectionCurrency&&!Number(x.collectionAmount||0)){toast('اكتب مبلغ التحصيل بعد اختيار العملة');return;}
   if(!boat){toast('المركب غير موجود في قاعدة البيانات');return;}
   const pax=Number(x.adult||0)+Number(x.child||0)+Number(x.infant||0);
   if(!pax){toast('أدخل عدد الركاب');return;}
+  f.dataset.submitting='1';const submitBtn=f.querySelector('button[type=submit],button:not([type])');if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='جارٍ الحفظ...';}
   try{
    const office=await findOrCreateByName('offices',x.office);
    const hotel=await findOrCreateByName('hotels',x.hotel);
    const client=await findOrCreateClient(x.clientName,x.phone,hotel.id);
-   let tripQ=await sb.from('trips').select('id').eq('trip_date',x.date).eq('boat_id',boat.id).maybeSingle();
-   if(tripQ.error)throw tripQ.error;let trip=tripQ.data;
-   if(!trip){const t=await sb.from('trips').insert({trip_date:x.date,boat_id:boat.id,trip_type:'regular',status:'scheduled',pier_fee:5000}).select('id').single();if(t.error)throw t.error;trip=t.data;}
    const collectionAmount=Number(x.collectionAmount||0);const result=await sb.rpc('create_booking_atomic',{p:{trip_date:x.date,boat_id:boat.id,office_id:office.id,hotel_id:hotel.id,client_id:client.id,client_name:x.clientName||null,client_phone:x.phone||null,adults:Number(x.adult||0),children:Number(x.child||0),infants:Number(x.infant||0),pickup_time:x.pickupTime||null,currency:currencyCode(x.priceCurrency||'EGP'),unit_price:Number(x.price||0),pay_amount:x.collectionCurrency?collectionAmount:0,pay_currency:x.collectionCurrency||null,customer_language:x.language||'en'}});if(result.error)throw result.error;await refreshRemote();toast('تم حفظ الحجز وربطه بالترانسفير والتحصيل في عملية واحدة · SC-'+result.data);
   }catch(err){toast('تعذر حفظ الحجز: '+(err.message||err));if(f.isConnected){delete f.dataset.submitting;const btn=f.querySelector('button[type=submit],button:not([type])');if(btn){btn.disabled=false;btn.textContent='حفظ الحجز';}}}
  };
