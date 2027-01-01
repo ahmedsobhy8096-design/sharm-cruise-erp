@@ -1,0 +1,310 @@
+{
+  "import_id": "SC-2026-12-31-SANTORINI",
+  "source_file": "SHARM CRUISE 31-12-2026.xlsx",
+  "source_sheet": "SANTORINI",
+  "trip_date": "2026-12-31",
+  "boat": "SANTORINI",
+  "import_status": "staged_review_only",
+  "safety": {
+    "database_write": false,
+    "payment_records_created": false,
+    "existing_records_modified": false,
+    "duplicate_policy": "No records are auto-merged or overwritten. Rows without a source booking number remain flagged for manual identity matching."
+  },
+  "totals": {
+    "booking_rows": 13,
+    "adults": 34,
+    "children": 4,
+    "infants": 2,
+    "passengers": 40
+  },
+  "amount_review": {
+    "raw_values": [
+      "50 $",
+      "40 $",
+      20,
+      "40 $"
+    ],
+    "explicit_usd_total": 130,
+    "currency_unknown_values": [
+      20
+    ],
+    "note": "Only values explicitly marked with $ are counted as USD. The numeric value 20 has no currency marker and is not converted or counted in the USD total."
+  },
+  "bookings": [
+    {
+      "source_row": 4,
+      "source_booking_no": "1",
+      "company": "ALAA EL DEN",
+      "nationality": "EGY",
+      "hotel": "MARINE",
+      "room": null,
+      "adults": 2,
+      "children": 2,
+      "infants": 0,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": "0109 5059430",
+      "review_flags": [
+        "amount_missing",
+        "pickup_missing"
+      ]
+    },
+    {
+      "source_row": 5,
+      "source_booking_no": "2",
+      "company": "Tural travel",
+      "nationality": null,
+      "hotel": "DELTA SHARM RESORT",
+      "room": null,
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": "05:15",
+      "amount_raw": "50 $",
+      "amount_value": 50,
+      "currency": "USD",
+      "contact": null,
+      "review_flags": []
+    },
+    {
+      "source_row": 6,
+      "source_booking_no": "3",
+      "company": "ALAA EL DEN",
+      "nationality": null,
+      "hotel": "PORTO",
+      "room": null,
+      "adults": 1,
+      "children": 1,
+      "infants": 0,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": "40 $",
+      "amount_value": 40,
+      "currency": "USD",
+      "contact": "+7 977 479-22-53",
+      "review_flags": [
+        "pickup_missing"
+      ]
+    },
+    {
+      "source_row": 7,
+      "source_booking_no": "4",
+      "company": "ROYAL SHARM",
+      "nationality": "ITA",
+      "hotel": "HADABA",
+      "room": null,
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": "20",
+      "amount_value": 20,
+      "currency": null,
+      "contact": null,
+      "review_flags": [
+        "currency_unknown",
+        "pickup_missing"
+      ]
+    },
+    {
+      "source_row": 8,
+      "source_booking_no": "5",
+      "company": "AHM SaID  DIVRS",
+      "nationality": null,
+      "hotel": "MARINE",
+      "room": null,
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": null,
+      "review_flags": [
+        "amount_missing",
+        "pickup_missing"
+      ]
+    },
+    {
+      "source_row": 9,
+      "source_booking_no": "7",
+      "company": "TIMPL",
+      "nationality": null,
+      "hotel": "CATARACT RESORT",
+      "room": "710",
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": "05:00",
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": "G.+79535816814",
+      "review_flags": [
+        "amount_missing"
+      ]
+    },
+    {
+      "source_row": 10,
+      "source_booking_no": "8",
+      "company": "TIMPL",
+      "nationality": null,
+      "hotel": "ALBATROS AQUA PARK",
+      "room": "8158",
+      "adults": 4,
+      "children": 0,
+      "infants": 2,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": "40 $",
+      "amount_value": 40,
+      "currency": "USD",
+      "contact": "G.+972504345099",
+      "review_flags": [
+        "pickup_missing"
+      ]
+    },
+    {
+      "source_row": 11,
+      "source_booking_no": "11",
+      "company": "FANTASTIC",
+      "nationality": "RUS",
+      "hotel": "Parrotel aqua park.",
+      "room": "7654",
+      "adults": 3,
+      "children": 1,
+      "infants": 0,
+      "category": "S",
+      "pickup": "05:00",
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": null,
+      "review_flags": [
+        "amount_missing"
+      ]
+    },
+    {
+      "source_row": 12,
+      "source_booking_no": "12",
+      "company": "FANTASTIC",
+      "nationality": "EGY",
+      "hotel": "حى النور",
+      "room": null,
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": "G.01027242426",
+      "review_flags": [
+        "amount_missing",
+        "pickup_missing"
+      ]
+    },
+    {
+      "source_row": 13,
+      "source_booking_no": null,
+      "company": "FANTASTIC",
+      "nationality": null,
+      "hotel": "GRAND HOTEL",
+      "room": "928",
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": "05:10",
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": null,
+      "review_flags": [
+        "booking_number_missing",
+        "amount_missing"
+      ]
+    },
+    {
+      "source_row": 14,
+      "source_booking_no": null,
+      "company": "FANTASTIC",
+      "nationality": null,
+      "hotel": "SHARM PLAZA",
+      "room": "8058 &7227",
+      "adults": 4,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": "04:45",
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": null,
+      "review_flags": [
+        "booking_number_missing",
+        "amount_missing"
+      ]
+    },
+    {
+      "source_row": 15,
+      "source_booking_no": null,
+      "company": "HIMA SAFARI",
+      "nationality": null,
+      "hotel": "HARD ROOCK NAAMA",
+      "room": null,
+      "adults": 6,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": "+20 11 51225352",
+      "review_flags": [
+        "booking_number_missing",
+        "amount_missing",
+        "pickup_missing"
+      ]
+    },
+    {
+      "source_row": 16,
+      "source_booking_no": "13",
+      "company": "BASEM",
+      "nationality": null,
+      "hotel": "NAAMA VIEW",
+      "room": null,
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "category": "S",
+      "pickup": null,
+      "amount_raw": null,
+      "amount_value": null,
+      "currency": null,
+      "contact": null,
+      "review_flags": [
+        "amount_missing",
+        "pickup_missing"
+      ]
+    }
+  ],
+  "review_summary": {
+    "rows_missing_booking_number": 3,
+    "rows_missing_amount": 9,
+    "rows_with_unknown_currency": 1,
+    "rows_missing_pickup": 8,
+    "rows_with_explicit_usd_amount": 3
+  }
+}
