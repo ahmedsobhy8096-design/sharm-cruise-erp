@@ -233,7 +233,7 @@ if(page==='transfers'){
  const trips=(db.trips||[]).filter(t=>t.status!=='cancelled');
  app.innerHTML='<div class="head"><div><h1>مركز توزيع الترانسفير</h1><p>إدارة الأسطول والفنادق على الخريطة — السيارات تُضاف وقت الحاجة فقط.</p></div><span class="pill">'+vehicles.filter(v=>v.is_active).length+' سيارة نشطة</span></div>'+
  '<div class="grid"><div class="card metric"><div class="label">الفنادق المسجلة</div><strong>'+hotels.length+'</strong><small>من قاعدة البيانات المركزية</small></div><div class="card metric"><div class="label">مواقع محددة</div><strong>'+mapped.length+'</strong><small>إحداثيات محفوظة</small></div><div class="card metric"><div class="label">تحتاج تحديد الموقع</div><strong>'+pending.length+'</strong><small>لا يتم تخمين إحداثياتها</small></div><div class="card metric"><div class="label">سيارات نشطة</div><strong>'+vehicles.filter(v=>v.is_active).length+'</strong><small>تُضاف من هنا</small></div></div>'+
- '<div class="card section"><div class="head"><div><h3>خريطة الفنادق</h3><p>تظهر الفنادق التي تم إدخال إحداثياتها ومراجعتها فقط.</p></div><span class="pill">مسارات طرق تجريبية · تحتاج مراجعة قبل الاعتماد</span></div><div id="dispatchMap" style="height:390px;border-radius:16px;overflow:hidden;border:1px solid #74d7e533;background:#102b43"></div><div class="footnote">OpenStreetMap · لا توجد إحداثيات مفترضة.</div></div>'+
+ '<div class="card section"><div class="head"><div><h3>خريطة الفنادق واختيار الموقع</h3><p>الفنادق المعتمدة تظهر بدبابيسها. اضغط على الخريطة لتحميل إحداثيات نقطة للمراجعة اليدوية؛ الضغط لا يعتمد الموقع.</p></div><span class="pill">مسارات طرق تجريبية · تحتاج مراجعة قبل الاعتماد</span></div><div id="dispatchMap" style="height:390px;border-radius:16px;overflow:hidden;border:1px solid #74d7e533;background:#102b43"></div><div class="footnote">OpenStreetMap · لا توجد إحداثيات مفترضة.</div></div>'+
  '<div class="two section"><div class="card"><h3>إضافة سيارة للأسطول</h3><form id="fleetVehicleForm"><div class="formgrid">'+
  '<div class="field"><label>شركة النقل</label><input name="company" list="transferCompanyList" required><datalist id="transferCompanyList">'+companies.map(c=>'<option value="'+escapeHtml(c.name)+'">').join('')+'</datalist></div>'+
  '<div class="field"><label>اسم / كود السيارة</label><input name="vehicle" required></div><div class="field"><label>رقم اللوحة</label><input name="plate"></div><div class="field"><label>سعة الركاب</label><input name="capacity" type="number" min="1" max="100" step="1" required></div><div class="field"><label>اسم السائق</label><input name="driver"></div><div class="field"><label>هاتف السائق</label><input name="phone"></div><div class="field"><label>ملاحظات</label><input name="notes"></div></div><div class="actions"><button class="btn">حفظ السيارة</button></div></form></div>'+
@@ -350,7 +350,17 @@ function initDispatchMap(hotels){
  if(!window.L){el.innerHTML='<div class="empty">تعذر تحميل مكتبة الخريطة. حدّث الصفحة مع اتصال بالإنترنت.</div>';return;}
  const map=L.map(el,{scrollWheelZoom:false}).setView([27.9158,34.3300],11);dispatchMapInstance=map;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
- const pts=[];hotels.forEach(h=>{const lat=Number(h.latitude),lng=Number(h.longitude);if(Number.isFinite(lat)&&Number.isFinite(lng)){L.marker([lat,lng]).addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة'));pts.push([lat,lng]);}});
+ const pts=[];hotels.forEach(h=>{const lat=Number(h.latitude),lng=Number(h.longitude);if(Number.isFinite(lat)&&Number.isFinite(lng)){L.marker([lat,lng]).addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة')+'<br>'+escapeHtml(h.geocode_status==='verified'?'موقع معتمد':'موقع يحتاج مراجعة'));pts.push([lat,lng]);}});
+ map.on('click',event=>{
+  const form=document.getElementById('hotelGeoForm');
+  if(!form)return;
+  form.elements.latitude.value=event.latlng.lat.toFixed(6);
+  form.elements.longitude.value=event.latlng.lng.toFixed(6);
+  form.elements.source.value='OpenStreetMap · اختيار يدوي من الخريطة';
+  form.elements.mapNotes.value='نقطة اختارها المستخدم بالنقر على الخريطة — راجع دبوس الموقع قبل الاعتماد.';
+  form.scrollIntoView({behavior:'smooth',block:'center'});
+  toast('اتحملت إحداثيات النقطة للمراجعة فقط؛ لم يتم اعتمادها');
+ });
  if(pts.length)map.fitBounds(pts,{padding:[28,28],maxZoom:14});setTimeout(()=>map.invalidateSize(),180);
 }
 let dispatchMapInstance=null,dispatchRouteLayer=null,dispatchPreview=null;
