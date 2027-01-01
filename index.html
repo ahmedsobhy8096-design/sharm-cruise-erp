@@ -339,7 +339,7 @@ function wireRemoteForms(){
    let invoiceId=null;
    if(String(x.invoice||'').trim()){
     const n=String(x.invoice).replace(/^INV-/i,'').trim();
-    if(!/^\\d+$/.test(n))throw new Error('رقم الفاتورة غير صحيح');
+    if(!/^\d+$/.test(n))throw new Error('رقم الفاتورة غير صحيح');
     const iq=await sb.from('invoices').select('id,office_id,currency,status').eq('invoice_no',n).maybeSingle();
     if(iq.error)throw iq.error;
     if(!iq.data)throw new Error('رقم الفاتورة غير موجود');
