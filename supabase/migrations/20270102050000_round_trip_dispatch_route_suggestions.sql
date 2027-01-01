@@ -61,12 +61,13 @@ begin
     insert into public.dispatch_route_plans(
       trip_id,vehicle_id,leg,status,algorithm_version,route_provider,ordered_stop_ids,
       route_geometry,total_distance_m,estimated_duration_s,passenger_total,capacity_snapshot,
-      warnings,created_by,notes
+      scheduled_departure_time,warnings,created_by,notes
     ) values (
       p_trip_id,v_vehicle.id,'return','suggested','osrm-round-trip-v1','osrm',
       array(select jsonb_array_elements_text(v_route->'return_hotel_ids')::uuid),
       v_route->'return_geometry',(v_route->>'return_distance_m')::integer,
       (v_route->>'return_duration_s')::integer,v_total_pax,v_vehicle.capacity,
+      time '21:00',
       jsonb_build_array('مسار عودة من وطنية مارينا إلى الفنادق؛ معاينة OSRM عامة؛ يحتاج مراجعة بشرية قبل الاعتماد'),
       v_user,'Return transfer after cruise; suggested only'
     ) returning id into v_return_id;
