@@ -385,7 +385,7 @@ async function previewDispatchRoute(tripId){
  if(bookings.length!==ids.length){toast('بعض الحجوزات لم تعد متاحة؛ حدّث الشاشة');return;}
  const hotelById=new Map((db.hotels||[]).map(h=>[h.id,h]));
  if(bookings.some(b=>{const h=hotelById.get(b.hotel_id);return !h||h.geocode_status!=='verified'||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined;})){toast('لازم تعتمد إحداثيات كل الفنادق المختارة الأول');return;}
- const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0}));
+ const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0,hotelIds:new Set()}));
  const clusters=new Map();
  bookings.forEach(b=>{
   const h=hotelById.get(b.hotel_id),pax=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);
@@ -397,7 +397,9 @@ async function previewDispatchRoute(tripId){
   return 6371*2*Math.atan2(Math.sqrt(z),Math.sqrt(1-z));
  };
  const addBookings=(bin,list,hotel)=>{
-  const old=bin.hotelCount;bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);bin.hotelCount++;
+  if(!bin.hotelIds.has(hotel.id)){
+   const old=bin.hotelCount;bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);bin.hotelCount++;bin.hotelIds.add(hotel.id);
+  }
   bin.bookings.push(...list);bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
  };
  for(const cluster of [...clusters.values()].sort((a,b)=>b.pax-a.pax)){
@@ -424,7 +426,7 @@ async function previewDispatchRoute(tripId){
   for(const bin of used){
    const byHotel=new Map();
    bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id),old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(h.id,old);});
-   const stops=[...byHotel.values()].sort((a,b)=>String(a.bookings[0].pickup_time||'').localeCompare(String(b.bookings[0].pickup_time||'')));
+   const stops=[...byHotel.values()].map(stop=>({...stop,bookings:[...stop.bookings].sort((a,b)=>String(a.pickup_time||'').localeCompare(String(b.pickup_time||'')))})).sort((a,b)=>String(a.bookings[0].pickup_time||'').localeCompare(String(b.bookings[0].pickup_time||'')));
    // No vehicle origin is known or assumed. Pickup-time order is fixed by operations;
    // the first hotel is the first routed point and Watanya Marina is the final outbound point.
    const outOrdered=stops.map(stop=>({stop}));
