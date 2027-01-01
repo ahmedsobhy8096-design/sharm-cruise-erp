@@ -10,7 +10,9 @@ The dispatcher now:
 - Uses only active vehicles entered by the user. No fixed fleet is assumed and no vehicle is created by dispatch.
 - Uses the road-network result to retain the optimized outbound hotel stop order and stores the reverse order for the return leg.
 - Cancels stale, unapproved suggestions for the same trip and vehicle when a new suggestion is saved.
-- Provides an explicit approval action. Approval rechecks booking status, verified hotel coordinates, active vehicle and current capacity, passenger totals, route stop order and duplicate active assignments. It approves the paired outbound and return plans and moves the outbound transfer records from `planned` to `assigned` in one database transaction. It does not send driver messages automatically.
+- Creates separate `outbound` and `return` transfer assignment rows for each booking, both initially `planned`. The return row uses the reverse hotel sequence and has no invented pickup time.
+- Provides an explicit approval action. Approval rechecks both legs, booking status, verified hotel coordinates, active vehicle and current capacity, existing assigned passenger load, passenger totals, booking pairing, route stop order and duplicate active assignments. It approves the paired outbound and return plans and moves both sets of transfer records from `planned` to `assigned` in one database transaction. It does not send driver messages automatically.
+- Capacity is counted once per passenger for a vehicle's outbound load; return rows are not double-counted against the same vehicle capacity.
 
 ## Database safeguards applied
 - The round-trip saver has no `scheduled_departure_time` reference and imposes no fixed return time.
@@ -18,6 +20,7 @@ The dispatcher now:
 - Stale suggestions are marked cancelled before replacement.
 - Route approval is restricted to authenticated manager/operations users; anonymous execution is revoked.
 - Capacity and booking state are rechecked at save and approval time.
+- The active-assignment uniqueness guard is direction-aware, so one booking may have one outbound and one return row on the same vehicle without permitting duplicate rows for the same direction.
 
 ## Current data readiness
 At the latest check, the primary database contained 14 hotel records, all with `geocode_status='pending'`, and zero active vehicles. No live route-save or approval test can be run until verified hotel coordinates and at least one active vehicle with a recorded capacity are available. This is a data-readiness limitation, not a reason to invent locations or fleet records.
@@ -39,3 +42,4 @@ The geospatial implementation has been ported to `feature/geospatial-transfer-di
 5. Run an end-to-end route preview and save test with real confirmed bookings and verified hotel locations.
 6. Verify route stop order, return sequence, capacity rejection, stale-suggestion cancellation and explicit approval using disposable test records in an isolated environment when one is available.
 7. Keep driver messaging separate from route approval until the user explicitly enables and tests it.
+8. Verify that each booking has exactly one outbound and one return assignment after a successful approval, and that capacity totals count each passenger once.
