@@ -12,7 +12,7 @@ The dispatcher now:
 - Cancels stale, unapproved suggestions for the same trip and vehicle when a new suggestion is saved.
 - Creates separate `outbound` and `return` transfer assignment rows for each booking, both initially `planned`. The return row uses the reverse hotel sequence and has no invented pickup time.
 - Provides an explicit approval action. Approval rechecks both legs, booking status, verified hotel coordinates, active vehicle and current capacity, existing assigned passenger load, passenger totals, booking pairing, route stop order and duplicate active assignments. It approves the paired outbound and return plans and moves both sets of transfer records from `planned` to `assigned` in one database transaction. It does not send driver messages automatically.
-- Capacity is counted once per passenger for a vehicle's outbound load; return rows are not double-counted against the same vehicle capacity.
+- Capacity includes adults, children, infants and complimentary passengers. It is counted once per passenger for a vehicle's outbound load; return rows are not double-counted against the same vehicle capacity. The database trigger requires each return row to match an existing outbound assignment for the same booking, vehicle and passenger count.
 
 ## Database safeguards applied
 - The round-trip saver has no `scheduled_departure_time` reference and imposes no fixed return time.
