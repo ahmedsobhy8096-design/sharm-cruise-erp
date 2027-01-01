@@ -76,6 +76,26 @@ html{background:#071729}body{min-height:100vh;color:#eaf7ff;background:radial-gr
 .wa-brand-mark{width:126px;height:126px;border-radius:36px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#2ee879,#07934f);box-shadow:0 18px 42px #10b86a44,inset 0 2px 5px #ffffff65}.wa-brand-mark svg{width:78px;height:78px}
 .wa-kicker{font-size:10px;letter-spacing:2.2px;color:#7bf2b5;font-weight:800}.wa-hero-copy h2{font-size:27px;color:#f3fffb;margin:9px 0}.wa-hero-copy p{color:#c0ded6;line-height:1.9;font-size:13px;max-width:680px}.wa-connect-btn{display:inline-flex;align-items:center;gap:11px;margin:12px 0;padding:14px 22px;border:1px solid #9dffca88;border-radius:14px;background:linear-gradient(120deg,#20d66d,#079653);color:#062d1d;font-weight:800;cursor:pointer;box-shadow:0 12px 28px #12c66b38}.wa-connect-btn span{font-size:20px}.wa-hero-copy small{display:block;color:#a9cfc3;font-size:10px;line-height:1.8}.wa-step{min-height:145px}.wa-step-no{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#1d9c6940;color:#86f5ba;font-weight:800}.wa-step h3{margin:13px 0 7px}.wa-step p,.wa-note li{font-size:12px;line-height:1.9;color:#b8d1dc}.wa-note ul{padding-right:20px;margin:0}.wa-note li{margin:7px 0}
 @media(max-width:650px){.wa-hero{grid-template-columns:1fr;text-align:center;padding:23px 17px;gap:15px}.wa-brand-mark{width:88px;height:88px;border-radius:25px;margin:auto}.wa-brand-mark svg{width:56px;height:56px}.wa-hero-copy h2{font-size:22px}.wa-connect-btn{justify-content:center;width:100%;font-size:12px}.wa-state{font-size:9px}}
+
+/* Printable SHARM CRUISE guest ticket */
+.ticket-overlay{position:fixed;inset:0;z-index:50;background:#020b1bdc;backdrop-filter:blur(12px);display:grid;place-items:center;padding:18px;overflow:auto}
+.ticket-modal{width:min(590px,100%);max-height:94vh;overflow:auto;background:linear-gradient(145deg,#102f4d,#0a1c34 72%,#24224d);border:1px solid #7ce8ef55;border-radius:25px;padding:20px;box-shadow:0 28px 90px #0009}
+.ticket-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.guest-ticket{position:relative;overflow:hidden;background:linear-gradient(145deg,#faffff,#e8f4fb);color:#16344c;border-radius:18px;padding:24px;direction:rtl}
+.guest-ticket:before{content:"";position:absolute;width:210px;height:210px;left:-95px;top:-105px;border-radius:50%;border:1px solid #55cbd455;box-shadow:0 0 0 15px #55cbd411,0 0 0 32px #8e78d411}
+.ticket-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #c9dce7;padding-bottom:15px}
+.ticket-brand{font-weight:900;font-size:18px;letter-spacing:1.5px;color:#123c5a}.ticket-brand small{display:block;font-size:9px;letter-spacing:2px;color:#43829a;margin-top:4px}
+.ticket-stamp{border:1px solid #38a9a355;background:#dff8f3;color:#137b6c;border-radius:30px;padding:7px 11px;font-size:10px;font-weight:800}
+.ticket-number{margin:18px 0 5px;color:#668399;font-size:11px}.ticket-number strong{display:block;color:#123c5a;font-size:25px;letter-spacing:1px;margin-top:4px}
+.ticket-trip{font-size:16px;font-weight:800;color:#174b68;margin:17px 0 12px}
+.ticket-details{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ticket-detail{background:#edf5fa;border:1px solid #d7e7ef;border-radius:11px;padding:11px;min-width:0}
+.ticket-detail span{display:block;color:#6c879a;font-size:10px;margin-bottom:5px}.ticket-detail b{font-size:13px;color:#163e59;overflow-wrap:anywhere}
+.ticket-pax{display:flex;gap:8px;margin-top:10px}.ticket-pax div{flex:1;text-align:center;padding:10px 5px;background:#e5f5f5;border-radius:10px;color:#1a6070;font-size:10px}.ticket-pax b{display:block;font-size:18px;color:#12415b;margin-top:3px}
+.ticket-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px dashed #a9c6d5;margin-top:17px;padding-top:13px;color:#607d91;font-size:10px}.ticket-code{font-family:monospace;letter-spacing:2px;font-weight:900;color:#174b68}
+.ticket-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:#dff4f1;color:#286b68;font-size:10px;line-height:1.8}
+@media(max-width:480px){.ticket-modal{padding:12px}.guest-ticket{padding:17px}.ticket-details{gap:7px}.ticket-detail{padding:9px}.ticket-detail b{font-size:11px}.ticket-number strong{font-size:21px}}
+@media print{body.ticket-printing *{visibility:hidden!important}body.ticket-printing #ticketPrintArea,body.ticket-printing #ticketPrintArea *{visibility:visible!important}body.ticket-printing #ticketPrintArea{position:absolute;inset:0;width:100%;padding:0;background:#fff}body.ticket-printing .ticket-modal{width:100%;max-height:none;overflow:visible;padding:0;border:0;box-shadow:none;background:#fff}body.ticket-printing .ticket-actions{display:none!important}body.ticket-printing .guest-ticket{border:1px solid #cbdde7;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head>
 <body><div class="shell">
 <aside class="side"><div class="brand brand-lockup"><img src="./icon-v2.svg" alt="SHARM CRUISE" class="brand-icon"><span>SHARM CRUISE<small>DINNER CRUISE · ERP</small></span></div><hr>
@@ -169,7 +189,7 @@ document.getElementById('nav').addEventListener('click',e=>{let b=e.target.close
 function groupMoney(rows,key,valueKey){return rows.reduce((a,r)=>{const k=r[key]||'EGP';a[k]=(a[k]||0)+Number(r[valueKey]||0);return a;},{});}
 function formatMoneyGroups(groups){const entries=Object.entries(groups);return entries.length?entries.map(([k,v])=>money(v)+' '+k).join(' · '):'0';}
 function metric(label,value,sub){return `<div class="card metric"><div class="label">${label}</div><strong>${value}</strong><small>${sub}</small></div>`}
-function tableBookings(){return db.bookings.map(b=>`<tr><td><b>${b.id}</b></td><td>${b.office}</td><td>${b.hotel}</td><td>${b.adult}/${b.child}/${b.infant}</td><td>${b.boat||'غير محدد'}</td><td><span class="pill ${b.status==='مراجعة'?'warn':''}">${b.status}</span></td><td>${b.date}</td><td>${b.pickupTime||'غير محدد'}</td><td>${b.hasCollection?money(b.collectionAmount)+' '+b.collectionCurrency:'لا يوجد'}</td><td><button class="btn light" ${b.phone?'':'disabled'} onclick="openWhatsApp('${b.id}')">فتح واتساب</button></td></tr>`).join('')}
+function tableBookings(){return db.bookings.map(b=>`<tr><td><b>${b.id}</b></td><td>${b.office}</td><td>${b.hotel}</td><td>${b.adult}/${b.child}/${b.infant}</td><td>${b.boat||'غير محدد'}</td><td><span class="pill ${b.status==='مراجعة'?'warn':''}">${b.status}</span></td><td>${b.date}</td><td>${b.pickupTime||'غير محدد'}</td><td>${b.hasCollection?money(b.collectionAmount)+' '+b.collectionCurrency:'لا يوجد'}</td><td><button class="btn light" onclick="showBookingTicket('${b.id}')">عرض التذكرة</button> <button class="btn light" ${b.phone?'':'disabled'} onclick="openWhatsApp('${b.id}')">واتساب</button></td></tr>`).join('')}
 function render(){
 const app=document.getElementById('app');const titles={home:'لوحة القيادة',bookings:'إدارة الحجوزات',clients:'إدارة العملاء',invoices:'الفواتير',accounts:'حسابات المكاتب',cashbox:'الخزنة والتسليم',inbox:'صندوق رسائل واتساب',whatsappWeb:'WhatsApp Web',operations:'التشغيل والمراكب',inventory:'إدارة المخازن',transfers:'توزيع الترانسفير',collections:'التحصيلات المالية',expenses:'المصروفات التشغيلية',reports:'التقارير والمؤشرات',settings:'إعدادات النظام'};
 document.getElementById('topTitle').textContent=titles[page];
@@ -404,6 +424,48 @@ f=document.getElementById('expenseForm');if(f)f.onsubmit=e=>{e.preventDefault();
 f=document.getElementById('inventoryItemForm');if(f)f.onsubmit=e=>{e.preventDefault();let x=Object.fromEntries(new FormData(f));if(db.inventoryItems.some(i=>i.code.trim().toLowerCase()===x.code.trim().toLowerCase())){toast('كود الصنف مستخدم بالفعل');return}x.id='IT-'+String(db.nextInventoryItemId++).padStart(4,'0');x.minQty=Number(x.minQty||0);db.inventoryItems.push(x);save();render();toast('تم تعريف الصنف')};
 f=document.getElementById('inventoryMoveForm');if(f)f.onsubmit=e=>{e.preventDefault();let x=Object.fromEntries(new FormData(f));x.qty=Number(x.qty);if(!x.qty||x.qty<0){toast('أدخل كمية صحيحة');return}const current=db.inventoryMoves.filter(m=>m.itemId===x.itemId).reduce((a,m)=>a+(m.kind==='صرف'?-Number(m.qty):Number(m.qty)),0);if(x.kind==='صرف'&&x.qty>current){toast('الرصيد غير كافٍ للصرف');return}if(x.kind==='تسوية جرد'&&x.qty<0){toast('راجع كمية التسوية');return}x.id='MV-'+String(db.nextInventoryMoveId++).padStart(5,'0');x.at=new Date().toLocaleString('ar-EG');db.inventoryMoves.push(x);save();render();toast('تم تسجيل حركة المخزون')};
 f=document.getElementById('transferForm');if(f)f.onsubmit=e=>{e.preventDefault();let x=Object.fromEntries(new FormData(f));['pax','cost'].forEach(k=>x[k]=Number(x[k]));db.transfers.push(x);save();toast('تمت إضافة السيارة');render()};
+}
+
+
+function bookingTicketMarkup(b){
+ const status=b.status||'مراجعة',paid=Number(b.collectionAmount||0),currency=b.collectionCurrency||b.currency||'EGP';
+ const safe=v=>escapeHtml(String(v??'—'));
+ return `<section class="guest-ticket" dir="rtl">
+  <div class="ticket-head"><div class="ticket-brand">SHARM CRUISE<small>DINNER CRUISE · GUEST TICKET</small></div><span class="ticket-stamp">${safe(status)}</span></div>
+  <div class="ticket-number">رقم التذكرة / BOOKING REFERENCE<strong>${safe(b.id||('SC-'+b.bookingNo))}</strong></div>
+  <div class="ticket-trip">رحلة عشاء بحرية · SHARM CRUISE</div>
+  <div class="ticket-details">
+   <div class="ticket-detail"><span>تاريخ الرحلة · TRIP DATE</span><b>${safe(b.date)}</b></div>
+   <div class="ticket-detail"><span>المركب · BOAT</span><b>${safe(b.boat||'يحدد بواسطة التشغيل')}</b></div>
+   <div class="ticket-detail"><span>الفندق · HOTEL</span><b>${safe(b.hotel)}</b></div>
+   <div class="ticket-detail"><span>موعد البيك أب · PICKUP</span><b>${safe(b.pickupTime||'سيتم التأكيد')}</b></div>
+  </div>
+  <div class="ticket-pax"><div>ADULT<b>${Number(b.adult||0)}</b></div><div>CHILD<b>${Number(b.child||0)}</b></div><div>INFANT<b>${Number(b.infant||0)}</b></div><div>إجمالي الأفراد<b>${total(b)}</b></div></div>
+  <div class="ticket-footer"><span>حالة التحصيل: ${paid>0?'تم تسجيل '+money(paid)+' '+safe(currency):'راجع المكتب / الحسابات'}</span><span class="ticket-code">${safe((b.id||'SC').replace(/[^A-Za-z0-9-]/g,''))}</span></div>
+  <div class="ticket-note">يرجى التواجد في بهو الفندق قبل موعد البيك أب بخمس دقائق. احتفظ بهذه التذكرة لإبراز رقم الحجز عند الحاجة. نتمنى لكم رحلة سعيدة.</div>
+ </section>`;
+}
+function showBookingTicket(bookingId){
+ const b=db.bookings.find(x=>x.id===bookingId);
+ if(!b){toast('الحجز غير موجود');return;}
+ document.getElementById('bookingTicketOverlay')?.remove();
+ const overlay=document.createElement('div');overlay.id='bookingTicketOverlay';overlay.className='ticket-overlay';overlay.innerHTML=`<div class="ticket-modal" id="ticketPrintArea"><div class="ticket-actions"><button class="btn" onclick="printBookingTicket()">طباعة / حفظ PDF</button><button class="btn light" onclick="shareBookingTicket('${bookingId}')">إرسال تفاصيل التذكرة واتساب</button><button class="btn light" onclick="closeBookingTicket()">إغلاق</button></div>${bookingTicketMarkup(b)}</div>`;
+ overlay.addEventListener('click',e=>{if(e.target===overlay)closeBookingTicket();});document.body.appendChild(overlay);
+}
+function closeBookingTicket(){document.getElementById('bookingTicketOverlay')?.remove();document.body.classList.remove('ticket-printing');}
+function printBookingTicket(){document.body.classList.add('ticket-printing');window.print();setTimeout(()=>document.body.classList.remove('ticket-printing'),500);}
+function shareBookingTicket(bookingId){
+ const b=db.bookings.find(x=>x.id===bookingId);if(!b)return;
+ const phone=(b.phone||'').replace(/[^0-9]/g,'');if(!phone){toast('لا يوجد رقم واتساب صالح للحجز');return;}
+ const msg=`SHARM CRUISE — Booking Ticket
+Booking: ${b.id}
+Trip date: ${b.date}
+Hotel: ${b.hotel}
+Pickup: ${b.pickupTime||'To be confirmed'}
+Boat: ${b.boat||'To be confirmed'}
+Passengers: Adult ${b.adult||0} / Child ${b.child||0} / Infant ${b.infant||0}
+Please keep your booking reference.`;
+ window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener');
 }
 
 function openWhatsApp(bookingId){
