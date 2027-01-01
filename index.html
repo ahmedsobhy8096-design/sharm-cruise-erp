@@ -77,6 +77,7 @@ async function cancelBooking(id){
   try{
    const r=await sb.from('bookings').update({status:'cancelled'}).eq('id',booking.dbId).neq('status','cancelled').select('id');
    if(r.error)throw r.error;
+   if(!r.data||r.data.length===0)throw new Error('لم يتم تأكيد إلغاء الحجز من قاعدة البيانات');
    db.bookings=db.bookings.filter(b=>String(b.dbId)!==String(booking.dbId));
    await refreshRemote();
    toast('تم إلغاء الحجز وإخفاؤه من سجل الحجوزات');
