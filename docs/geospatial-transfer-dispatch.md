@@ -30,3 +30,14 @@ Database foundation is applied in Supabase and versioned in this branch. The dis
 3. Build dispatch screen with map, active fleet, seats remaining, pickup windows and route warnings.
 4. Implement clustering and route ordering against road-network distances; allow manual vehicle and stop reassignment.
 5. Test capacity edge cases, same-area road separation, time-window conflicts, U-turn/backtracking, missing coordinates and vehicle deactivation.
+
+
+## المرحلة التالية: معاينة مسار الطرق
+
+- أضيفت شاشة اختيار رحلة وحجوزات مؤكدة، مع اختيار سيارة نشطة من الأسطول.
+- يتم رفض المعاينة إذا كانت سعة السيارة غير مسجلة أو كان عدد الركاب أكبر من السعة.
+- يتم تجميع الحجوزات في محطات حسب الفندق، ولا يسمح بحساب المسار إذا كان أحد الفنادق بلا إحداثيات موثقة.
+- تستخدم المعاينة خدمة OSRM العامة `/trip/v1/driving` لترتيب المحطات على شبكة الطرق وإرجاع هندسة الطريق والمسافة وزمن القيادة التقديري.
+- المسار المعروض اقتراح غير معتمد ولا يُحفظ ولا يغيّر سجلات `transfers` في هذه المرحلة. خدمة OSRM العامة تجريبية وليست ضمان تشغيل إنتاجي.
+- لم تُختبر نتيجة طريق حقيقية بعد؛ قاعدة البيانات وقت التنفيذ بها 14 فندقًا بلا إحداثيات و0 سيارات. يلزم إدخال مواقع مؤكدة وسيارات فعلية قبل اختبار سيناريو حي.
+- لا يتم افتراض نقطة الميناء أو إضافة محطة انطلاق غير موثقة، لذلك معاينة المسار الحالية تربط محطات الفنادق المختارة فقط.
