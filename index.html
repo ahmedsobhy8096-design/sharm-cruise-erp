@@ -419,13 +419,16 @@ async function approvePaymentReversal(id){
  try{const r=await sb.rpc('approve_payment_reversal',{p_request_id:id,p_review_notes:'تمت المراجعة والاعتماد من المدير الرئيسي'});if(r.error)throw r.error;await refreshRemote();toast('تم اعتماد رد التحصيل وإنشاء السند RC-'+r.data);}catch(err){toast('تعذر اعتماد الطلب: '+(err.message||err));}
 }
 async function editPayment(id){
- const row=db.collections.find(x=>x.id===id);if(!row||!canEditFinancial(row.receivedAt)){toast('انتهت فترة التعديل المتاحة لهذا السجل');return;}
- const amountText=prompt('قيمة التحصيل ('+row.currency+')',String(row.amount));if(amountText===null)return;
- const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){toast('اكتب مبلغًا صحيحًا أكبر من صفر');return;}
+ const row=db.collections.find(x=>x.id===id);
+ if(!row||row.reversalOf||row.isReversed||!canEditFinancial(row.receivedAt)){toast('لا يمكن تعديل هذا السند أو انتهت فترة التعديل');return;}
  const method=prompt('طريقة التحصيل',row.method||'كاش');if(method===null)return;
  const notes=prompt('ملاحظات السند',row.purpose||'');if(notes===null)return;
- try{const r=await sb.from('payments').update({amount,payment_method:method.trim()||'كاش',notes:notes.trim()||null}).eq('id',id);if(r.error)throw r.error;await refreshRemote();toast('تم تحديث سند التحصيل RC-'+(row.receiptNo||''));}
- catch(err){toast('تعذر التعديل: '+(err.message||err));}
+ try{
+  const r=await sb.from('payments').update({payment_method:method.trim()||'كاش',notes:notes.trim()||null}).eq('id',id);
+  if(r.error)throw r.error;
+  await refreshRemote();
+  toast('تم تحديث بيانات السند فقط. المبلغ لا يتغير؛ استخدم ردًا معتمدًا ثم سندًا جديدًا للتصحيح.');
+ }catch(err){toast('تعذر التعديل: '+(err.message||err));}
 }
 async function editHandoverLine(handoverId,lineId){
  const h=db.handovers.find(x=>x.id===handoverId),line=h?.cash_handover_lines?.find(x=>x.id===lineId);
