@@ -344,7 +344,7 @@ function initDispatchMap(hotels){
  const pts=[];hotels.forEach(h=>{const lat=Number(h.latitude),lng=Number(h.longitude);if(Number.isFinite(lat)&&Number.isFinite(lng)){L.marker([lat,lng]).addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة'));pts.push([lat,lng]);}});
  if(pts.length)map.fitBounds(pts,{padding:[28,28],maxZoom:14});setTimeout(()=>map.invalidateSize(),180);
 }
-let dispatchMapInstance=null,dispatchRouteLayer=null;
+let dispatchMapInstance=null,dispatchRouteLayer=null,dispatchPreview=null;
 function renderDispatchBookings(tripId){
  const host=document.getElementById('dispatchBookings');if(!host)return;
  const result=document.getElementById('dispatchRouteResult');if(result)result.innerHTML='';
@@ -385,7 +385,26 @@ async function previewDispatchRoute(tripId){
   if(dispatchMapInstance&&dispatchRouteLayer){dispatchMapInstance.removeLayer(dispatchRouteLayer);dispatchRouteLayer=null;}
   if(dispatchMapInstance){dispatchRouteLayer=L.geoJSON(trip.geometry,{style:{color:'#18c6d8',weight:5,opacity:.9}}).addTo(dispatchMapInstance);dispatchMapInstance.fitBounds(dispatchRouteLayer.getBounds(),{padding:[30,30]});}
   result.innerHTML='<div class="card"><h3>المسار المقترح · غير معتمد</h3><div class="grid"><div class="metric"><div class="label">إجمالي الركاب</div><strong>'+pax+'/'+vehicle.capacity+'</strong></div><div class="metric"><div class="label">مسافة الطرق</div><strong>'+km+' كم</strong></div><div class="metric"><div class="label">زمن القيادة التقديري</div><strong>'+mins+' دقيقة</strong></div></div><h4>ترتيب المحطات المقترح</h4><ol>'+ordered.map((x,i)=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol><div class="notice">دي معاينة أولية من OSRM العام، وليست توزيعًا محفوظًا أو معتمدًا. راجع اتجاه الرحلة ومواعيد الاستقبال قبل اعتمادها.</div></div>';
+  dispatchPreview={tripId,vehicleId:vehicle.id,bookingIds:ordered.flatMap(x=>x.stop.bookings.map(b=>b.dbId)),geometry:trip.geometry,distance:Math.round(trip.distance),duration:Math.round(trip.duration),pax,capacity:Number(vehicle.capacity)};
+  result.innerHTML+='<div class="actions"><button class="btn" id="saveSuggestedRoute">حفظ المقترح في النظام</button></div><p class="footnote">الحفظ ينشئ حالة «مقترح» فقط، ولا يعتمد المسار ولا يرسل تعليمات للسائق.</p>';
+  document.getElementById('saveSuggestedRoute').onclick=saveSuggestedDispatchRoute;
  }catch(err){result.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
+}
+async function saveSuggestedDispatchRoute(){
+ if(currentRole!=='manager'&&currentRole!=='operations'){toast('حفظ مقترح التوزيع متاح للمدير والتشغيل فقط');return;}
+ if(!dispatchPreview){toast('احسب المسار الأول');return;}
+ const p=dispatchPreview;
+ const btn=document.getElementById('saveSuggestedRoute');if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ المقترح...';}
+ try{
+  const r=await sb.rpc('create_dispatch_route_suggestion',{p_trip_id:p.tripId,p_vehicle_id:p.vehicleId,p_booking_ids:p.bookingIds,p_route_geometry:p.geometry,p_total_distance_m:p.distance,p_estimated_duration_s:p.duration,p_passenger_total:p.pax,p_capacity_snapshot:p.capacity,p_notes:'OSRM public preview; requires human review before approval'});
+  if(r.error)throw r.error;
+  dispatchPreview=null;
+  await refreshRemote();
+  toast('تم حفظ مقترح المسار فقط — لم يتم اعتماده');
+ }catch(err){
+  toast('تعذر حفظ المقترح: '+(err.message||err));
+  if(btn){btn.disabled=false;btn.textContent='حفظ المقترح في النظام';}
+ }
 }
 async function toggleFleetVehicle(id,active){
  if(currentRole!=='manager'){toast('تغيير حالة السيارة للمدير فقط');return;}
