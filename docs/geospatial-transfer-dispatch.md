@@ -12,9 +12,9 @@ The geospatial foundation and multi-vehicle dispatch migrations are recorded in 
 ## Dispatch rules
 1. Only active vehicles are candidates. Never assume a fixed fleet or create vehicle records automatically.
 2. Passenger count on a vehicle must not exceed its current operating capacity. Missing capacity is a blocking review item, not an assumed value.
-3. Cluster pickups by verified road proximity and compatible pickup-time windows, not by area label alone.
+3. Cluster bookings by verified hotel coordinates, road proximity and vehicle capacity. Pickup time is optional booking information and must not determine vehicle allocation or hotel visit order.
 4. Prefer continuous road direction and low backtracking. Detect route reversals/U-turn risk from road-network legs; do not use straight-line distance as an ETA.
-5. Keep each booking's pickup time and passenger mix. Do not merge or alter bookings to make a route fit.
+5. Preserve each booking's pickup time as reference information only, along with its passenger mix. Do not merge or alter bookings to make a route fit.
 6. Produce a suggested plan first. A manager/operations user reviews and approves before assignments are treated as final.
 7. Preserve manual edits and record route provider, algorithm version, warnings and the approved route snapshot.
 
@@ -26,7 +26,7 @@ The geospatial foundation and multi-vehicle dispatch migrations are recorded in 
 
 ## Route and save behavior
 - The dispatcher supports selecting active vehicles that the user has entered; it does not assume a fixed fleet.
-- Each vehicle gets its own outbound route and return route. Outbound ordering starts with the earliest Pickup Time hotel and ends at Watanya Marina. Return ordering starts at Watanya Marina and visits the same vehicle's passenger hotels.
+- Each vehicle gets its own outbound route and return route. Pickup time does not control vehicle allocation or stop order. The outbound OSRM Trip request optimizes the hotel sequence by road network and fixes Watanya Marina as the destination; the return route starts at the marina and visits the same vehicle's passenger hotels in reverse order.
 - Return departure time is **not hard-coded in the system**. Drivers receive the trip timing through the established operations/driver communication process; the route plan only describes the return route from Watanya Marina to the same vehicle's passenger hotels. Do not add a fixed return departure time unless operations explicitly requests one for a particular trip.
 - The multi-vehicle round-trip RPC calls the outbound saver and then inserts return plans within the same PostgreSQL function invocation. With an uncaught exception, PostgreSQL rolls back the statement transaction, including the outbound writes; therefore the function is transactionally atomic at the database-call level. This has not yet been proven by an executed rollback test in an isolated database.
 - OSRM output is a public-service estimate and must be reviewed; it is not a guaranteed dispatch ETA or production SLA.
@@ -38,6 +38,6 @@ The geospatial foundation and multi-vehicle dispatch migrations are recorded in 
 2. Apply `20270102070000_remove_fixed_return_departure_time` there and verify the round-trip function no longer references `scheduled_departure_time`.
 3. Run rollback tests with disposable test data, including a deliberately invalid return leg after outbound creation; verify no outbound or return plan or transfer rows remain.
 4. Verify the marina coordinate match manually.
-5. Test capacity, duplicate bookings, inactive vehicles, missing/unverified hotel coordinates, pickup-time ordering and return stop sequence.
+5. Test capacity, duplicate bookings, inactive vehicles, missing/unverified hotel coordinates, geographic hotel ordering and return stop sequence.
 6. Confirm saved return plans display the return leg clearly without imposing a fixed departure time.
 7. Do not merge or deploy to production without the user's explicit approval.
