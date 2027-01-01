@@ -264,11 +264,11 @@ if(page==='inventory'){
 }
 if(page==='transfers'){
  const assignedByBooking={};
- db.transfers.filter(t=>t.bookingId&&t.status!=='cancelled').forEach(t=>assignedByBooking[t.bookingId]=(assignedByBooking[t.bookingId]||0)+Number(t.pax||0));
+ db.transfers.filter(t=>t.bookingId&&t.vehicleId&&t.status!=='cancelled').forEach(t=>assignedByBooking[t.bookingId]=(assignedByBooking[t.bookingId]||0)+Number(t.pax||0));
  const candidates=db.bookings.filter(b=>b.dbId&&!['cancelled','ملغي','no_show'].includes(b.status)&&Number(b.paxTotal||0)>(assignedByBooking[b.dbId]||0));
  const vehicles=db.vehicles||[];
  const groups=db.transfers.reduce((a,t)=>{const k=t.area||'غير محددة المنطقة';(a[k]=a[k]||[]).push(t);return a;},{});
- const assignedPax=db.transfers.filter(t=>t.status!=='cancelled').reduce((n,t)=>n+Number(t.pax||0),0);
+ const assignedPax=db.transfers.filter(t=>t.vehicleId&&t.status!=='cancelled').reduce((n,t)=>n+Number(t.pax||0),0);
  const unassignedPax=candidates.reduce((n,b)=>n+Math.max(0,Number(b.paxTotal||0)-(assignedByBooking[b.dbId]||0)),0);
  const bookingOptions=candidates.map(b=>{const remaining=Math.max(0,Number(b.paxTotal||0)-(assignedByBooking[b.dbId]||0));return '<option value="'+b.dbId+'" data-remaining="'+remaining+'">SC-'+b.bookingNo+' · '+escapeHtml(b.date||'')+' · '+escapeHtml(b.hotel||'فندق غير محدد')+' · متبقي '+remaining+' راكب</option>';}).join('');
  const vehicleOptions=vehicles.map(v=>'<option value="'+v.id+'" data-capacity="'+v.capacity+'">'+escapeHtml(v.name)+' · '+escapeHtml(v.company||'شركة غير محددة')+(v.capacity?' · سعة '+v.capacity:' · السعة غير معرفة')+'</option>').join('');
