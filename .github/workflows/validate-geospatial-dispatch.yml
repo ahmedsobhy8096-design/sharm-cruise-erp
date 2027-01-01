@@ -1,4 +1,5 @@
 name: Validate geospatial transfer dispatch
+# Includes the latest integrated dispatcher syntax and round-trip guards.
 on:
   push:
     branches:
