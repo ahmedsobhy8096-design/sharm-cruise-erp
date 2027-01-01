@@ -352,6 +352,15 @@ if(page==='audit'){
  <div class="card"><div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>المستخدم</th><th>الجدول</th><th>العملية</th><th>معرّف السجل</th><th>التفاصيل</th></tr></thead><tbody>${db.auditRows.length?db.auditRows.map(x=>`<tr><td>${new Date(x.changed_at).toLocaleString('ar-EG')}</td><td>${escapeHtml(profileName(x.changed_by))}</td><td>${escapeHtml(x.table_name)}</td><td>${escapeHtml(actionName(x.action))}</td><td><small>${escapeHtml(x.record_id||'—')}</small></td><td><details><summary>عرض قبل / بعد</summary><div class="muted">قبل</div><pre style="white-space:pre-wrap;max-width:480px;overflow:auto">${escapeHtml(JSON.stringify(x.old_data,null,2)||'—')}</pre><div class="muted">بعد</div><pre style="white-space:pre-wrap;max-width:480px;overflow:auto">${escapeHtml(JSON.stringify(x.new_data,null,2)||'—')}</pre></details></td></tr>`).join(''):'<tr><td colspan="6">لا توجد تغييرات مسجلة.</td></tr>'}</tbody></table></div></div>`;
 }
 if(page==='settings'){app.innerHTML=`<div class="head"><div><h1>إعدادات النظام</h1><p>قيم التشغيل الأساسية ونسخة البيانات المحلية.</p></div></div><div class="card"><h3>رسوم السقالة</h3><div class="formgrid">${field('الرسم لكل مركب (جنيه)','fee',String(db.fee),'number')}</div><div class="actions"><button class="btn" onclick="saveFee()">حفظ الإعداد</button></div></div><div class="card section"><h3>إدارة بيانات العرض</h3><p class="muted">الحجوزات والمراكب والتحصيلات والمصروفات والمخازن ورسائل WhatsApp اليدوية وحالات التجميع تُحفظ مركزيًا في Supabase. استقبال رسائل الجروب تلقائيًا يحتاج تفعيل WhatsApp Business API/Webhook.</p><div class="actions"><button class="btn light" onclick="exportBackup()">تصدير نسخة احتياطية JSON</button><label class="btn light" style="cursor:pointer">استيراد نسخة JSON<input type="file" accept="application/json" onchange="importBackup(event)" hidden></label><button class="btn danger" onclick="resetDemo()">إعادة ضبط بيانات العرض</button></div></div><div class="notice section">الصلاحيات المستهدفة في الإصدار الإنتاجي: مدير رئيسي، حسابات بصلاحيات تحرير واعتماد، وتسويق للعرض فقط. كل تعديل مالي يجب أن يُسجل في سجل تدقيق غير قابل للمحو.</div>`}
+if(page==='settings'){
+ if(currentRole==='manager'){
+  const staffRows=db.auditProfiles.map(p=>{
+   const self=p.user_id===currentUser.id,locked=self||p.role==='manager';
+   return '<tr><td>'+escapeHtml(p.full_name)+'</td><td><select id="staff-role-'+p.user_id+'" '+(locked?'disabled':'')+'><option value="marketing" '+(p.role==='marketing'?'selected':'')+'>تسويق</option><option value="accounts" '+(p.role==='accounts'?'selected':'')+'>حسابات</option><option value="operations" '+(p.role==='operations'?'selected':'')+'>تشغيل</option></select></td><td><label><input id="staff-active-'+p.user_id+'" type="checkbox" '+(p.is_active?'checked':'')+' '+(locked?'disabled':'')+'> مفعل</label></td><td>'+(locked?'مدير رئيسي':'<button class="btn light" onclick="saveStaffProfile(\''+p.user_id+'\')">حفظ الصلاحية</button>')+'</td></tr>';
+  }).join('');
+  app.innerHTML+='<div class="card section"><h3>إدارة الموظفين والصلاحيات</h3><p class="muted">الحسابات الجديدة تسجل أولًا من شاشة الدخول، ثم تظهر هنا لتفعيلها وتحديد دورها. لا يمكن حذف الحسابات أو تغيير/تعطيل المدير الرئيسي.</p><div class="tablewrap"><table><thead><tr><th>اسم الموظف</th><th>الدور</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+staffRows+'</tbody></table></div></div>';
+ }
+}
 wireForms();if(remoteReady)wireRemoteForms();
 }
 
@@ -599,6 +608,17 @@ function openWhatsApp(bookingId){
  window.open(url,'_blank','noopener');
 }
 function manifest(){let out=document.getElementById('manifestOut');let totalP=db.bookings.reduce((s,b)=>s+total(b),0),capacity=db.boats.reduce((s,b)=>s+b.capacity,0);out.innerHTML=`<div class="card"><h3>نتيجة مراجعة المانيفست</h3><p>إجمالي الركاب: <b>${totalP}</b> · إجمالي السعة المرخصة المتاحة: <b>${capacity}</b></p>${totalP>capacity?'<span class="pill bad">تجاوز إجمالي السعة — يلزم حل قبل الاعتماد</span>':'<span class="pill">الإجمالي داخل السعة الكلية</span>'}<p class="muted">التوزيع الحالي حسب المركب ظاهر في الجدول أعلاه. يجب على المشرف مراجعة توزيع كل حجز والفنادق والانتقالات قبل الاعتماد النهائي.</p></div>`}
+async function saveStaffProfile(id){
+ if(currentRole!=='manager'){toast('إدارة الموظفين متاحة للمدير فقط');return;}
+ const roleEl=document.getElementById('staff-role-'+id),activeEl=document.getElementById('staff-active-'+id);
+ if(!roleEl||!activeEl)return;
+ try{
+  const {error}=await sb.from('user_profiles').update({role:roleEl.value,is_active:activeEl.checked}).eq('user_id',id);
+  if(error)throw error;
+  await refreshRemote();
+  toast('تم تحديث صلاحيات الموظف');
+ }catch(e){toast('تعذر تحديث الصلاحيات: '+(e.message||e));await refreshRemote();}
+}
 function saveFee(){let v=Number(document.querySelector('[name=fee]').value);if(v<0)return;db.fee=v;save();toast('تم حفظ رسوم السقالة');render()}
 function resetDemo(){if(confirm('سيتم حذف البيانات المحلية وإرجاع بيانات العرض. متأكد؟')){db=JSON.parse(JSON.stringify(seed));save();render();toast('تمت إعادة الضبط')}}
 
