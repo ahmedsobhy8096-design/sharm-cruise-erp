@@ -443,6 +443,12 @@ function pickupMinutes(value){
  function earliestPickup(stop){
   return Math.min(...stop.bookings.map(b=>pickupMinutes(b.pickup_time)).filter(x=>x!==null));
  }
+ function latestPickup(stop){
+  return Math.max(...stop.bookings.map(b=>pickupMinutes(b.pickup_time)).filter(x=>x!==null));
+ }
+ function formatPickup(minutes){
+  return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+ }
  async function previewDispatchRoute(tripId){
  const result=document.getElementById('dispatchRouteResult');if(!result)return;
  const ids=[...document.querySelectorAll('.dispatchBookingChoice:checked')].map(x=>x.value);
@@ -509,6 +515,16 @@ function pickupMinutes(value){
     const outResponse=await fetch(outUrl);if(!outResponse.ok)throw new Error('تعذر حساب مسار الطرق وفق مواعيد البيك أب');
     const outData=await outResponse.json();if(outData.code!=='Ok'||!outData.routes?.[0]||!Array.isArray(outData.waypoints)||outData.waypoints.length!==outOrdered.length+1)throw new Error('خدمة الطرق لم تستطع حساب المسار بالترتيب الزمني المحدد');
     const outboundRoute=outData.routes[0];
+    const timingConflicts=[];
+    const legs=outboundRoute.legs||[];
+    if(legs.length!==outOrdered.length)throw new Error('بيانات زمن الانتقال بين الفنادق غير مكتملة؛ أعد حساب المسار');
+    for(let i=0;i<outOrdered.length-1;i++){
+     const from=outOrdered[i].stop,to=outOrdered[i+1].stop;
+     const availableMinutes=earliestPickup(to)-earliestPickup(from);
+     const roadMinutes=Number(legs[i]?.duration)/60;
+     if(!Number.isFinite(roadMinutes))throw new Error('تعذر قراءة زمن الطريق بين محطتين');
+     if(availableMinutes<roadMinutes)timingConflicts.push({from:from.hotel.name,to:to.hotel.name,available:availableMinutes,required:Math.ceil(roadMinutes)});
+    }
     const returnStops=[...outOrdered].reverse();
    const returnCoords=[marina.longitude+','+marina.latitude,...returnStops.map(x=>Number(x.stop.hotel.longitude)+','+Number(x.stop.hotel.latitude))].join(';');
    const retUrl='https://router.project-osrm.org/route/v1/driving/'+returnCoords+'?overview=full&geometries=geojson&steps=false';
@@ -518,7 +534,7 @@ function pickupMinutes(value){
    routePlans.push({
     vehicleId:bin.vehicle.id,vehicleName:bin.vehicle.vehicle_name,capacity:Number(bin.vehicle.capacity),pax:bin.pax,bookings:bin.bookings,
     ordered:outOrdered,returnStops,geometry:outTrip.geometry, distance:Math.round(outTrip.distance),duration:Math.round(outTrip.duration),
-    returnGeometry:retTrip.geometry,returnDistance:Math.round(retTrip.distance),returnDuration:Math.round(retTrip.duration)
+    returnGeometry:retTrip.geometry,returnDistance:Math.round(retTrip.distance),returnDuration:Math.round(retTrip.duration),timingConflicts
    });
   }
   if(dispatchMapInstance&&dispatchRouteLayer){dispatchMapInstance.removeLayer(dispatchRouteLayer);dispatchRouteLayer=null;}
@@ -532,20 +548,23 @@ function pickupMinutes(value){
    });
    const bounds=dispatchRouteLayer.getBounds();if(bounds.isValid())dispatchMapInstance.fitBounds(bounds,{padding:[30,30]});
   }
-  dispatchPreview={tripId,marina,routes:routePlans.map(p=>({
+  const timingConflicts=routePlans.flatMap(p=>p.timingConflicts.map(c=>({...c,vehicleName:p.vehicleName})));
+  dispatchPreview={tripId,marina,hasTimingConflicts:timingConflicts.length>0,routes:routePlans.map(p=>({
    vehicleId:p.vehicleId,bookingIds:p.bookings.map(b=>b.dbId),geometry:p.geometry,distance:p.distance,duration:p.duration,pax:p.pax,capacity:p.capacity,
    outboundHotelIds:p.ordered.map(x=>x.stop.hotel.id),returnGeometry:p.returnGeometry,returnDistance:p.returnDistance,returnDuration:p.returnDuration,returnHotelIds:p.returnStops.map(x=>x.stop.hotel.id)
   }))};
   result.innerHTML='<div class="card"><h3>خطوط الترانسفير · وطنية مارينا</h3><div class="notice">نقطة التجمع المقترحة: '+escapeHtml(marina.label||'Watanya Marina, Sharm El Sheikh')+' · '+marina.latitude.toFixed(6)+', '+marina.longitude.toFixed(6)+' · <a href="https://www.openstreetmap.org/?mlat='+marina.latitude+'&mlon='+marina.longitude+'#map=17/'+marina.latitude+'/'+marina.longitude+'" target="_blank" rel="noopener">راجع موقع المارينا على الخريطة</a> · الخط المتصل: فنادق ← المارينا · الخط المتقطع: المارينا ← الفنادق. راجع النقطة قبل الحفظ.</div>'+
-  routePlans.map(p=>'<div class="section"><h4>'+escapeHtml(p.vehicleName)+' · '+p.pax+'/'+p.capacity+' راكب</h4><div class="grid"><div class="metric"><div class="label">ذهاب التجميع إلى المارينا</div><strong>'+(p.distance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.duration/60)+' دقيقة تقديريًا</small></div><div class="metric"><div class="label">عودة الركاب للفنادق</div><strong>'+(p.returnDistance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.returnDuration/60)+' دقيقة تقديريًا</small></div></div><h4>ترتيب التجميع · الفنادق إلى المارينا</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب · بيك أب '+String(Math.floor(earliestPickup(x.stop)/60)).padStart(2,'0')+':'+String(earliestPickup(x.stop)%60).padStart(2,'0')+'</li>').join('')+'<li><strong>وطنية مارينا · تسليم الركاب للمركب</strong></li></ol><h4>العودة بعد انتهاء الرحلة · من وطنية مارينا إلى فنادق نفس ركاب السيارة</h4><ol><li><strong>وطنية مارينا · بداية خط العودة</strong></li>'+p.returnStops.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol></div>').join('')+
+  routePlans.map(p=>'<div class="section"><h4>'+escapeHtml(p.vehicleName)+' · '+p.pax+'/'+p.capacity+' راكب</h4><div class="grid"><div class="metric"><div class="label">ذهاب التجميع إلى المارينا</div><strong>'+(p.distance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.duration/60)+' دقيقة تقديريًا</small></div><div class="metric"><div class="label">عودة الركاب للفنادق</div><strong>'+(p.returnDistance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.returnDuration/60)+' دقيقة تقديريًا</small></div></div><h4>ترتيب التجميع · الفنادق إلى المارينا</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب · بيك أب '+formatPickup(earliestPickup(x.stop))+(latestPickup(x.stop)>earliestPickup(x.stop)?' – '+formatPickup(latestPickup(x.stop)):'')+'</li>').join('')+'<li><strong>وطنية مارينا · تسليم الركاب للمركب</strong></li></ol><h4>العودة بعد انتهاء الرحلة · من وطنية مارينا إلى فنادق نفس ركاب السيارة</h4><ol><li><strong>وطنية مارينا · بداية خط العودة</strong></li>'+p.returnStops.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol></div>').join('')+
   '<div class="notice">الزمن تقديري من OSRM العام. توزيع الركاب يعتمد على قرب الفنادق وسعة العربيات، وترتيب الفنادق يحسبه مسار الطرق؛ وقت البيك أب إلزامي في التوزيع؛ ترتيب المرور زمني أولًا ثم يحسب OSRM الطريق بهذا الترتيب دون إعادة ترتيب الفنادق. العودة تبدأ من المارينا إلى فنادق نفس ركاب السيارة بترتيب عكسي مقترح قابل للمراجعة.</div></div>'+
-  '<div class="actions"><button class="btn" id="saveSuggestedRoute">حفظ الذهاب والعودة لكل العربيات معًا</button></div><p class="footnote">الحفظ ينشئ مقترحات الذهاب والعودة؛ راجع كل مسار قبل الاعتماد. لا يتم إرسال تعليمات للسائق.</p>';
+  (timingConflicts.length?'<div class="notice"><strong>تعارض في مواعيد البيك أب — الحفظ متوقف</strong><ul>'+timingConflicts.map(c=>'<li>'+escapeHtml(c.vehicleName)+': من '+escapeHtml(c.from)+' إلى '+escapeHtml(c.to)+' — المتاح '+c.available+' دقيقة، والطريق التقديري يحتاج '+c.required+' دقيقة على الأقل.</li>').join('')+'</ul>عدّل المواعيد أو توزيع العربيات ثم أعد الحساب. الفحص لا يشمل وقت انتظار الركاب أو الزحام الفعلي.</div>':'<div class="notice">فحص زمن الطريق بين المحطات لم يرصد تعارضًا حسب تقدير OSRM الحالي. ده لا يضمن عدم وجود زحام أو تأخير ميداني.</div>')+
+  '<div class="actions"><button class="btn" id="saveSuggestedRoute" '+(timingConflicts.length?'disabled':'')+'>حفظ الذهاب والعودة لكل العربيات معًا</button></div><p class="footnote">الحفظ ينشئ مقترحات الذهاب والعودة؛ لا يتم إرسال تعليمات للسائق.</p>';
   document.getElementById('saveSuggestedRoute').onclick=saveSuggestedDispatchRoute;
  }catch(err){dispatchPreview=null;result.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
 }
 async function saveSuggestedDispatchRoute(){
  if(currentRole!=='manager'&&currentRole!=='operations'){toast('حفظ مقترحات التوزيع متاح للمدير والتشغيل فقط');return;}
  if(!dispatchPreview?.routes?.length){toast('احسب التوزيع الأول');return;}
+ if(dispatchPreview.hasTimingConflicts){toast('الحفظ متوقف بسبب تعارض مواعيد البيك أب مع زمن الطريق التقديري');return;}
  const p=dispatchPreview,btn=document.getElementById('saveSuggestedRoute');
  if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ الذهاب والعودة...';}
  try{
