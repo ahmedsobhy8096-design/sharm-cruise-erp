@@ -2,44 +2,54 @@
 
 Audit date: 2027-01-01
 
-## Integrated against current main
-- The working branch is based on the latest `main` at the time it was created, not the older Claude review branch.
-- Booking UI calls the database RPC `create_booking_atomic` rather than issuing independent booking, transfer and payment inserts.
-- The form locks during save to prevent repeat submissions and restores the button after a failed request.
-- Customer reminder language is persisted as `ar`, `en`, `ru`, or `it`.
-- Customer name is not populated in the booking display projection; the client record remains available in the client module.
-- RPC authorization uses `IS DISTINCT FROM 'manager'` so a missing role cannot pass the manager check. Negative collections and unsupported/missing payment currencies are rejected.
+## Integrated into current main
+- The current implementation was merged into `main`; the stale Claude review branch is superseded.
+- Booking UI calls `create_booking_atomic` instead of issuing separate booking, transfer and payment inserts.
+- The form validates before locking, prevents repeat submissions during save, and restores the button after failure.
+- Customer reminder language is persisted as `ar`, `en`, `ru` or `it`.
+- Customer name is omitted from the booking display projection; the client record remains available in the client module.
+- RPC authorization uses `IS DISTINCT FROM 'manager'`, so a missing role cannot pass the manager check. Passenger, language, amount and currency validation run in the database.
+- The trip is created inside the RPC, so the trip, booking, transfer and optional initial collection share one transaction.
 
 ## Live database changes verified
 - Added `bookings.customer_language` with a four-language constraint.
-- Updated `create_booking_atomic(jsonb)` with manager authorization, required trip/boat checks, passenger validation, currency validation, and atomic booking + transfer + optional collection creation.
-- Ran a manager-context database smoke test with a temporary 2099 booking and collection inside a rolled-back transaction; the RPC succeeded and the test confirmed zero test trips, bookings, transfers or payments persisted.
-- Ran a non-manager authorization test with a user profile lacking manager role; the RPC rejected the request before any booking writes.
-- Added covering indexes for nine previously unindexed foreign keys, plus the traffic staging matched-booking reference.
-- Registered the four migrations with Supabase migration history; the pickup-time reconciliation is also registered as a separate migration.
-- Rewrote RLS expressions that call `current_staff_role()` to use a scalar subquery, preserving the existing authorization predicate while allowing statement-level evaluation.
+- Updated `create_booking_atomic(jsonb)` with manager authorization, required trip/boat checks, passenger validation, currency validation, and atomic trip + booking + transfer + optional collection creation.
+- Manager-context RPC smoke test passed inside a rolled-back transaction; no test records persisted.
+- Non-manager authorization test was rejected before booking writes.
+- Added 10 foreign-key indexes and verified they are present.
+- Registered five migrations: atomic booking workflow, FK indexes, traffic staging reconciliation, RLS optimization and pickup-time restoration.
+- Rewrote RLS expressions that call `current_staff_role()` to use scalar subqueries while preserving their predicates.
 
 ## 31-Dec-2026 traffic workbook
-- 22 source rows remain in protected staging; 20 are matched to 10 existing live bookings.
-- Restored five missing pickup times (bookings SC-12, SC-13, SC-20, SC-23 and SC-24) from uniquely matched source values. Left NAAMA VIEW and the two MARINE bookings blank because the workbook did not provide an unambiguous time.
-- The two source sheets are alternate versions, not two sets of new bookings.
-- Two rows have a hotel conflict: the HADABA version links to existing booking SC-24; the DIVE INN version remains unresolved.
-- No new bookings were imported from the workbook. The batch remains `needs_reconciliation` until the hotel and the five-versus-three transfer-group difference are resolved.
+- 22 source rows remain in protected staging; 20 are matched to existing bookings.
+- Restored five missing pickup times from uniquely matched source values: SC-12, SC-13, SC-20, SC-23 and SC-24.
+- The source sheets are alternate versions, not two sets of new bookings.
+- The DIVE INN / HADABA hotel conflict remains unresolved; the HADABA version links to existing booking SC-24.
+- The transfer-group discrepancy also remains unresolved.
+- No new bookings were imported. The batch remains in reconciliation status.
 
-## Current operational database snapshot
-- 16 bookings, 2 trips, 3 boats, 10 offices and 14 hotels.
-- 0 transfer rows, 0 invoices and 0 payments at audit time.
-- The existing bookings are preserved; no synthetic transfers or financial entries were created to make dashboards look populated.
+## Operational data checks
+- No orphan bookings, duplicate booking numbers, negative payments, orphan invoice items or boat-capacity overages were found.
+- The database contains 16 bookings, 2 trips, 3 boats, 10 offices and 14 hotels at the time of this audit.
+- There are no invoice or payment rows yet; no historical financial entries were fabricated.
+- Two active bookings for the current-day trip have no transfer rows; one of them also has no pickup time. These are dispatch exceptions requiring source/operator confirmation, not safe candidates for guessed data entry.
+- Historical bookings have not been backfilled with synthetic transfer rows.
+
+## Deployment verification
+- Merge commit: `4888dbd544c60b0f36f962725095460fe49fa935`.
+- GitHub Actions source/database validation completed successfully.
+- GitHub Pages deployment completed successfully; the workflow log reported `https://ahmedsobhy8096-design.github.io/sharm-cruise-erp/`.
+- The deployed URL is published, but authenticated sign-in and a real browser booking round-trip have not yet been tested.
 
 ## Remaining acceptance work
 1. Complete a real authenticated UI booking test and verify booking, transfer and optional collection appear together.
-2. Reconcile historical bookings and their missing pickup times before creating their transfer rows.
-3. Review the remaining RLS multiple-permissive-policy findings; do not weaken role boundaries just to silence a performance warning.
+2. Reconcile current-day dispatch exceptions against actual pickup instructions.
+3. Review multiple-permissive RLS policy findings without weakening manager/accounts role boundaries.
 4. Enable leaked-password protection in Supabase Auth settings.
-5. Resolve the 31-Dec hotel conflict and transfer-group discrepancy before importing any workbook rows.
-6. Configure WhatsApp Business API/webhook before claiming automatic group ingestion; current intake is a controlled/manual review workflow.
-7. Confirm repository privacy, deployment ownership, backup and restore process before production launch.
+5. Resolve the workbook hotel conflict and transfer-group discrepancy before importing rows.
+6. Configure WhatsApp Business API/provider/webhook before claiming automatic group ingestion; click-to-chat remains user initiated.
+7. Complete backup/restore testing and repository access review before production launch.
 
 ## Safety and ownership
-- No paid plan, domain purchase, production deployment, or import of ambiguous source rows was initiated.
+- No paid plan, domain purchase or import of ambiguous source rows was initiated.
 - Do not claim zero defects. Reliability depends on staged tests, role enforcement, reconciliation, backups and restore drills.
