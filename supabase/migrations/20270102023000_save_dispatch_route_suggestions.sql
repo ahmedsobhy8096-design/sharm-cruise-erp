@@ -77,14 +77,17 @@ begin
     join public.bookings b on b.id=u.id order by u.ord
   loop
     v_pax := v_booking.adults+v_booking.children+v_booking.infants;
-    select dense_rank() over(order by first_ord)::integer into v_stop_sequence
+    select ranked.stop_sequence into v_stop_sequence
     from (
-      select b2.hotel_id,min(u2.ord) as first_ord
-      from unnest(p_booking_ids) with ordinality u2(id,ord)
-      join public.bookings b2 on b2.id=u2.id
-      group by b2.hotel_id
-    ) stops
-    where stops.hotel_id=v_booking.hotel_id;
+      select stops.hotel_id,dense_rank() over(order by stops.first_ord)::integer as stop_sequence
+      from (
+        select b2.hotel_id,min(u2.ord) as first_ord
+        from unnest(p_booking_ids) with ordinality u2(id,ord)
+        join public.bookings b2 on b2.id=u2.id
+        group by b2.hotel_id
+      ) stops
+    ) ranked
+    where ranked.hotel_id=v_booking.hotel_id;
 
     select * into v_existing from public.transfers
     where trip_id=p_trip_id and booking_id=v_booking.id
