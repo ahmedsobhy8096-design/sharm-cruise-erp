@@ -7,8 +7,8 @@ begin
     select schemaname,tablename,policyname,roles,cmd,qual,with_check,permissive
     from pg_policies
     where schemaname='public'
-      and (coalesce(qual,'') like '%current_staff_role()%'
-        or coalesce(with_check,'') like '%current_staff_role()%')
+      and ((coalesce(qual,'') like '%current_staff_role()%' and coalesce(qual,'') not like '%SELECT current_staff_role()%')
+        or (coalesce(with_check,'') like '%current_staff_role()%' and coalesce(with_check,'') not like '%SELECT current_staff_role()%'))
   loop
     v_using := case when r.qual is null then null
       else replace(r.qual,'current_staff_role()','(select public.current_staff_role())') end;
