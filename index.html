@@ -441,6 +441,7 @@ function bookingTicketMarkup(b){
    <div class="ticket-detail"><span>موعد البيك أب · PICKUP</span><b>${safe(b.pickupTime||'سيتم التأكيد')}</b></div>
   </div>
   <div class="ticket-pax"><div>ADULT<b>${Number(b.adult||0)}</b></div><div>CHILD<b>${Number(b.child||0)}</b></div><div>INFANT<b>${Number(b.infant||0)}</b></div><div>إجمالي الأفراد<b>${total(b)}</b></div></div>
+  <div class="ticket-details" style="margin-top:10px"><div class="ticket-detail"><span>سعر الفرد · UNIT PRICE</span><b>${money(b.price||0)} ${safe(b.currency||'EGP')}</b></div><div class="ticket-detail"><span>إجمالي قيمة الحجز · TOTAL</span><b>${money(Number(b.price||0)*total(b))} ${safe(b.currency||'EGP')}</b></div></div>
   <div class="ticket-footer"><span>حالة التحصيل: ${paid>0?'تم تسجيل '+money(paid)+' '+safe(currency):'راجع المكتب / الحسابات'}</span><span class="ticket-code">${safe((b.id||'SC').replace(/[^A-Za-z0-9-]/g,''))}</span></div>
   <div class="ticket-note">يرجى التواجد في بهو الفندق قبل موعد البيك أب بخمس دقائق. احتفظ بهذه التذكرة لإبراز رقم الحجز عند الحاجة. نتمنى لكم رحلة سعيدة.</div>
  </section>`;
