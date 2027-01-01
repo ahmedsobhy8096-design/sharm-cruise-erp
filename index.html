@@ -117,7 +117,7 @@ ${field('رقم الحجز','id','SC-'+Date.now().toString().slice(-5))}${field(
 <div class="field"><label>لغة رسالة واتساب</label><select name="language"><option value="ar">العربية</option><option value="en" selected>English</option><option value="ru">Русский</option><option value="it">Italiano</option></select></div>
 ${field('موعد البيك أب','pickupTime','19:30')}
 <div class="field"><label>المركب المقترح</label><select name="boat">${db.boats.map(b=>`<option>${b.name}</option>`).join('')}</select></div><div class="field"><label>تاريخ الرحلة</label><input type="date" name="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>سعر الفرد (جنيه)</label><input type="number" name="price" value="850"></div></div><div class="actions"><button class="btn">حفظ الحجز</button></div></form></div>
-<div class="card section"><h3>سجل الحجوزات</h3><div class="tablewrap"><table><thead><tr><th>رقم الحجز</th><th>المكتب</th><th>الفندق</th><th>A/C/I</th><th>المركب</th><th>الحالة</th><th>التاريخ</th><th>Pickup</th><th>WhatsApp</th></tr></thead><tbody>${tableBookings()}</tbody></table></div></div>`}
+<div class="card section"><h3>سجل الحجوزات</h3><div class="tablewrap"><table><thead><tr><th>رقم الحجز</th><th>المكتب</th><th>الفندق</th><th>A/C/I</th><th>المركب</th><th>الحالة</th><th>التاريخ</th><th>Pickup</th><th>WhatsApp</th><th>إجراء</th></tr></thead><tbody>${tableBookings()}</tbody></table></div></div>`}
 if(page==='inbox'){
 const cases=db.intakeCases||[]; const msgs=db.inboxMessages||[];
 const statusLabel={collecting:'جاري التجميع',ready_for_review:'جاهز للمراجعة',needs_review:'يحتاج توضيح',approved:'معتمد',linked:'مرتبط بحجز',rejected:'مرفوض'};
