@@ -2,7 +2,7 @@ name: Validate geospatial transfer dispatch
 on:
   push:
     branches:
-      - feature/geospatial-transfer-dispatch
+      - feature/geospatial-transfer-dispatch-integrated
   pull_request:
     branches:
       - main
@@ -23,7 +23,7 @@ jobs:
           import subprocess
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r'<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)</script>', html, re.I)
+          scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>', html, re.I)
           if not scripts:
               raise SystemExit("No inline browser scripts found")
           for i, source in enumerate(scripts):
