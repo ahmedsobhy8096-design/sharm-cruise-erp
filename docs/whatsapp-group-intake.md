@@ -2,9 +2,9 @@
 
 ## Current implementation
 
-The Edge Function at `supabase/functions/whatsapp-group-webhook/index.ts` accepts Whapi.Cloud incoming-message webhooks and stores messages in the existing `public.whatsapp_messages` table.
+The Edge Function at `supabase/functions/whatsapp-group-webhook/index.ts` accepts Whapi.Cloud incoming-message webhooks, stores messages in the existing `public.whatsapp_messages` table, and creates a review case in `public.whatsapp_intake_cases`. Replies that quote a message already linked to a case are appended to that same case.
 
-It does not create bookings. Messages appear in WhatsApp Inbox for grouping and review; a manager must approve a complete intake case before a booking is created. This avoids creating duplicate or incomplete bookings when a reservation is sent as several group messages.
+It does not create bookings. Each new message becomes a review case automatically; quoted replies are grouped with their parent case. The parser extracts common fields (date, pax/BX, hotel, office, phone, room, pickup and collection) as a starting point. A manager must verify and approve a complete intake case before a booking is created. This avoids creating duplicate or incomplete bookings when a reservation is sent as several group messages.
 
 ## Required Edge Function secrets
 
