@@ -25,3 +25,5 @@ set matched_booking_id=m.booking_id,
 from matches m
 where r.id=m.row_id and m.n=1;
 commit;
+
+create index if not exists traffic_import_rows_matched_booking_id_idx on public.traffic_import_rows(matched_booking_id);
