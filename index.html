@@ -364,7 +364,7 @@ function renderDispatchBookings(tripId){
  const active=(db.vehicles||[]).filter(v=>v.is_active);
  host.innerHTML='<div class="field"><label>اختار العربيات المتاحة للتوزيع</label><div class="grid">'+(active.length?active.map(v=>'<label class="choice"><input type="checkbox" class="dispatchVehicleChoice" value="'+v.id+'"> '+escapeHtml(v.vehicle_name)+' · سعة '+(v.capacity||'غير مسجلة')+'</label>').join(''):'<div class="empty">مفيش عربيات نشطة. أضف عربياتك من إدارة الأسطول.</div>')+'</div></div>'+
  '<div class="tablewrap"><table><tr><th>اختيار</th><th>الحجز</th><th>الفندق</th><th>الركاب</th><th>البيك أب</th><th>الموقع</th></tr>'+
- rows.map(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);const ok=h&&h.geocode_status==='verified'&&h.latitude!==null&&h.longitude!==null;return '<tr><td><input type="checkbox" class="dispatchBookingChoice" value="'+b.dbId+'" checked></td><td>SC-'+b.booking_no+'</td><td>'+escapeHtml(h?.name||'غير محدد')+'</td><td>'+(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))+'</td><td>'+(b.pickup_time||'غير محدد')+'</td><td>'+(ok?'<span class="pill">موقع معتمد</span>':'<span class="pill warn">محتاج مراجعة موقع</span>')+'</td></tr>';}).join('')+'</table></div>'+
+ rows.map(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);const ok=h&&h.geocode_status==='verified'&&h.latitude!==null&&h.longitude!==null;return '<tr><td><input type="checkbox" class="dispatchBookingChoice" value="'+b.dbId+'" checked></td><td>SC-'+b.booking_no+'</td><td>'+escapeHtml(h?.name||'غير محدد')+'</td><td>'+(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0))+'</td><td>'+(b.pickup_time||'غير محدد')+'</td><td>'+(ok?'<span class="pill">موقع معتمد</span>':'<span class="pill warn">محتاج مراجعة موقع</span>')+'</td></tr>';}).join('')+'</table></div>'+
  '<div class="actions"><button class="btn" id="previewDispatchRoute">وزّع الحجوزات على العربيات واحسب المسارات</button></div>'+
  '<p class="footnote">التوزيع يراعي سعة كل عربية مختارة. لا يتم اعتماد أي مسار أو إرسال تعليمات للسائق تلقائيًا.</p>';
  const btn=document.getElementById('previewDispatchRoute');if(btn)btn.onclick=()=>previewDispatchRoute(tripId);
@@ -439,7 +439,7 @@ async function previewDispatchRoute(tripId){
  const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0,hotelIds:new Set()}));
  const clusters=new Map();
  bookings.forEach(b=>{
-  const h=hotelById.get(b.hotel_id),pax=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);
+  const h=hotelById.get(b.hotel_id),pax=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0);
   const c=clusters.get(h.id)||{hotel:h,bookings:[],pax:0};c.bookings.push(b);c.pax+=pax;clusters.set(h.id,c);
  });
  const distanceKm=(aLat,aLon,bLat,bLon)=>{
@@ -451,7 +451,7 @@ async function previewDispatchRoute(tripId){
   if(!bin.hotelIds.has(hotel.id)){
    const old=bin.hotelCount;bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);bin.hotelCount++;bin.hotelIds.add(hotel.id);
   }
-  bin.bookings.push(...list);bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
+  bin.bookings.push(...list);bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0),0);
  };
  for(const cluster of [...clusters.values()].sort((a,b)=>b.pax-a.pax)){
   const candidates=bins.filter(x=>x.pax+cluster.pax<=Number(x.vehicle.capacity));
@@ -464,8 +464,8 @@ async function previewDispatchRoute(tripId){
    });
    addBookings(pool[0],cluster.bookings,cluster.hotel);
   }else{
-   for(const booking of [...cluster.bookings].sort((a,b)=>(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))-(Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0)))){
-    const pax=Number(booking.adults||0)+Number(booking.children||0)+Number(booking.infants||0);
+   for(const booking of [...cluster.bookings].sort((a,b)=>(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0))-(Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0)+Number(a.complimentary_count||0)))){
+    const pax=Number(booking.adults||0)+Number(booking.children||0)+Number(booking.infants||0)+Number(booking.complimentary_count||0);
     const options=bins.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.pax/Number(a.vehicle.capacity))-(b.pax/Number(b.vehicle.capacity)));
     if(!options.length){toast('السعات المختارة لا تكفي كل الركاب. اختار عربيات إضافية أو راجع السعات.');return;}
     addBookings(options[0],[booking],cluster.hotel);
@@ -478,7 +478,7 @@ async function previewDispatchRoute(tripId){
   const marina=await resolveWatanyaMarina(),routePlans=[];
   for(const bin of used){
    const byHotel=new Map();
-   bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id),old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(h.id,old);});
+   bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id),old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0);byHotel.set(h.id,old);});
    const stops=[...byHotel.values()];
    // Pickup time is optional booking information, not a dispatch-order rule.
    // Optimize the hotel sequence on the road network and finish at the marina.
