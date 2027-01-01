@@ -24,16 +24,50 @@ function messageText(message: Record<string, any>) {
   const body = message.text?.body ?? message.caption ?? message.body;
   if (typeof body === "string" && body.trim()) return body.trim();
   const labels: Record<string, string> = {
-    image: "[صورة مرفقة]",
-    video: "[فيديو مرفق]",
-    document: "[ملف مرفق]",
-    audio: "[رسالة صوتية]",
-    voice: "[رسالة صوتية]",
-    location: "[موقع جغرافي]",
-    contact: "[جهة اتصال]",
-    sticker: "[ملصق]",
+    image: "[صورة مرفقة]", video: "[فيديو مرفق]", document: "[ملف مرفق]",
+    audio: "[رسالة صوتية]", voice: "[رسالة صوتية]", location: "[موقع جغرافي]",
+    contact: "[جهة اتصال]", sticker: "[ملصق]",
   };
   return labels[String(message.type || "")] || "[رسالة واتساب غير نصية]";
+}
+
+function parseIntakeText(raw: string) {
+  const t = String(raw || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+  const lines = t.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const date = (t.match(/(?:يوم\s*)?(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d{2}-\d{2})/) || [])[1] || "";
+  let iso = "";
+  if (date) {
+    if (date.includes("-") && date.indexOf("-") === 4) iso = date;
+    else {
+      const [d, m, y] = date.split(/[\/.-]/);
+      const candidate = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+      if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) iso = candidate;
+    }
+  }
+  const bx = (t.match(/\bBX\s*[:x-]?\s*(\d+)/i) || [])[1];
+  const pax = (t.match(/(\d+)\s*(?:px|pax|persons?|شخص|فرد)/i) || [])[1] || bx;
+  const adults = (t.match(/(?:adult|adults|بالغين|كبار)\s*[:x-]?\s*(\d+)/i) || [])[1];
+  const children = (t.match(/(?:child|children|kids|أطفال|اطفال)\s*[:x-]?\s*(\d+)/i) || [])[1];
+  const infants = (t.match(/(?:infant|infants|رضع)\s*[:x-]?\s*(\d+)/i) || [])[1];
+  const phone = (t.match(/(?:\+?\d[\d\s()-]{7,}\d)/) || [])[0]?.replace(/[\s()-]/g, "") || "";
+  const room = (t.match(/(?:room|غرفة|غرفه|شقه|شقة)\s*[:#-]?\s*([\w\-/]+)/i) || [])[1] || "";
+  const pickup = (t.match(/(?:pickup|pick\s*up|بيك\s*اب|ميعاد)\s*[:：]?\s*(\d{1,2}[:：]\d{2})/i) || [])[1]?.replace("：", ":") || "";
+  const amount = t.match(/(\d+(?:\.\d+)?)\s*(USD|EUR|GBP|EGP|دولار|يورو|جنيه)/i) || [];
+  const hotelLine = lines.find(x => /(hotel|فندق|village|قرية|قريه|resort|شرم|naama|نعمة|نعمه)/i.test(x)) || "";
+  const officeLine = lines.find(x => /^(?:باسم\s*[:：-]?\s*.+|office\s*[:：].+|المكتب\s*[:：].+)/i.test(x)) || "";
+  const collectionNote = /خالص\s*تحصيل/i.test(t) ? "خالص تحصيل" : (/تحصيل/i.test(t) ? "مذكور تحصيل — راجع التفاصيل" : "");
+  const tripType = /private|خاص/i.test(t) ? "private_trip" : (/عشاء|dinner/i.test(t) ? "dinner_cruise" : "");
+  return {
+    date: iso, pax: pax ? Number(pax) : null,
+    adults: adults ? Number(adults) : 0, children: children ? Number(children) : 0, infants: infants ? Number(infants) : 0,
+    hotel: hotelLine.replace(/^(hotel|فندق)\s*[:：]?\s*/i, ""),
+    room, phone, pickup,
+    amount: amount[1] ? Number(amount[1]) : 0,
+    currency: /USD|دولار/i.test(amount[2] || "") ? "USD" : /EUR|يورو/i.test(amount[2] || "") ? "EUR" : /GBP/i.test(amount[2] || "") ? "GBP" : "EGP",
+    office: officeLine.replace(/^(باسم|office\s*:|المكتب\s*:)/i, "").trim(),
+    collectionNote, tripType, raw,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -106,12 +140,72 @@ Deno.serve(async (req) => {
       },
     };
 
-    const { error } = await db
+    const { data: existing, error: lookupError } = await db
       .from("whatsapp_messages")
-      .upsert(row, { onConflict: "external_message_id", ignoreDuplicates: true });
+      .select("id,intake_case_id")
+      .eq("external_message_id", externalId)
+      .maybeSingle();
+    if (lookupError) { errors.push(lookupError.message); continue; }
+    if (existing) { ignored++; continue; }
 
-    if (error) errors.push(error.message);
-    else stored++;
+    const { data: inserted, error: insertError } = await db
+      .from("whatsapp_messages")
+      .insert(row)
+      .select("id")
+      .single();
+    if (insertError) { errors.push(insertError.message); continue; }
+
+    let caseId: string | null = null;
+    const replyId = String(row.reply_to_external_id || "");
+    if (replyId) {
+      const { data: parent, error: parentError } = await db
+        .from("whatsapp_messages")
+        .select("intake_case_id")
+        .eq("external_message_id", replyId)
+        .maybeSingle();
+      if (parentError) errors.push(parentError.message);
+      else caseId = parent?.intake_case_id || null;
+    }
+
+    const parsed = parseIntakeText(row.message_text);
+    if (caseId) {
+      const { data: priorCase, error: caseReadError } = await db
+        .from("whatsapp_intake_cases")
+        .select("raw_summary,extraction_data")
+        .eq("id", caseId)
+        .maybeSingle();
+      if (caseReadError) errors.push(caseReadError.message);
+      else {
+        const combined = [priorCase?.raw_summary, row.message_text].filter(Boolean).join("\\n");
+        const merged = parseIntakeText(combined);
+        const { error: caseUpdateError } = await db.from("whatsapp_intake_cases").update({
+          trip_date: merged.date || null, office_name: merged.office || null, hotel_name: merged.hotel || null,
+          pax: merged.pax, adults: merged.adults, children: merged.children, infants: merged.infants,
+          room: merged.room || null, client_phone: merged.phone || null, pickup_time: merged.pickup || null,
+          amount: merged.amount, currency: merged.currency, collection_note: merged.collectionNote || null,
+          trip_type: merged.tripType || null, raw_summary: combined, extraction_data: merged, status: "needs_review",
+        }).eq("id", caseId);
+        if (caseUpdateError) errors.push(caseUpdateError.message);
+      }
+    } else {
+      const { data: newCase, error: caseInsertError } = await db.from("whatsapp_intake_cases").insert({
+        status: "needs_review", trip_date: parsed.date || null, office_name: parsed.office || null,
+        hotel_name: parsed.hotel || null, pax: parsed.pax, adults: parsed.adults,
+        children: parsed.children, infants: parsed.infants, room: parsed.room || null,
+        client_phone: parsed.phone || null, pickup_time: parsed.pickup || null,
+        amount: parsed.amount, currency: parsed.currency, collection_note: parsed.collectionNote || null,
+        trip_type: parsed.tripType || null, raw_summary: row.message_text, extraction_data: parsed,
+      }).select("id").single();
+      if (caseInsertError) errors.push(caseInsertError.message);
+      else caseId = newCase.id;
+    }
+
+    if (caseId) {
+      const { error: linkError } = await db.from("whatsapp_messages")
+        .update({ intake_case_id: caseId }).eq("id", inserted.id);
+      if (linkError) errors.push(linkError.message);
+    }
+    stored++;
   }
 
   if (errors.length) return json({ received: messages.length, stored, ignored, errors }, 500);
