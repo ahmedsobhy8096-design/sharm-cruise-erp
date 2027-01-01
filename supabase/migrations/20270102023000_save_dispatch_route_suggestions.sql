@@ -60,10 +60,12 @@ begin
   )
   select p_trip_id,p_vehicle_id,'outbound','suggested','osrm-trip-v1','osrm',
     array(
-      select distinct on (b.hotel_id) b.hotel_id
-      from unnest(p_booking_ids) with ordinality u(id,ord)
-      join public.bookings b on b.id=u.id
-      order by b.hotel_id,u.ord
+      select stops.hotel_id from (
+        select b.hotel_id,min(u.ord) as first_ord
+        from unnest(p_booking_ids) with ordinality u(id,ord)
+        join public.bookings b on b.id=u.id
+        group by b.hotel_id
+      ) stops order by stops.first_ord
     ),
     p_route_geometry,p_total_distance_m,p_estimated_duration_s,v_actual_total,v_vehicle.capacity,
     jsonb_build_array('زمن القيادة تقديري؛ معاينة OSRM عامة وليست اعتمادًا تشغيليًا'),
