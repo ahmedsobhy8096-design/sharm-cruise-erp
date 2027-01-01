@@ -68,7 +68,7 @@ html{background:#071729}body{min-height:100vh;color:#eaf7ff;background:radial-gr
 @media(max-width:950px){.side{width:220px}.content{padding:20px}.crystal-hero{min-height:320px;padding:24px}.hero-yacht{min-height:250px}}
 @media(max-width:650px){.side{width:100%;padding:13px 12px 11px;background:linear-gradient(105deg,#061b31f5,#0c3d56f0 60%,#242653f5);border:0;border-bottom:1px solid #7ee9f333;box-shadow:0 13px 32px #020b1c66}.brand{font-size:19px}.nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.nav button{justify-content:flex-start;min-height:42px;padding:7px 9px;font-size:11px;border-radius:11px}.nav button span{width:25px;height:25px;flex-basis:25px;font-size:14px}.top{height:64px;padding:0 13px}.top b{font-size:14px}.top .sub{font-size:10px}.user{font-size:10px;padding:7px 9px;max-width:35vw}.content{padding:14px 12px 28px}.head{align-items:flex-start}.head h1{font-size:20px}.head p{font-size:11px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{padding:13px;min-height:112px}.metric strong{font-size:23px}.metric .label{font-size:11px}.crystal-hero{grid-template-columns:1fr;gap:0;min-height:0;padding:21px 18px 14px;border-radius:24px;margin-bottom:12px}.hero-copy h2{font-size:26px;margin:9px 0}.hero-copy p{font-size:12px;line-height:1.9;margin:8px 0 12px}.hero-status{font-size:10px;padding:8px 12px}.hero-yacht{min-height:195px;margin-top:2px}.hero-yacht svg{width:min(110%,430px);max-width:none}.hero-yacht .orbit{height:55px;bottom:1px}.hero-yacht .glow{height:70px;bottom:7px}.two{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr 1fr}.card{padding:15px;border-radius:16px}.section{margin-top:14px}}
 @media(max-width:390px){.nav button{font-size:10px;padding:6px}.nav button span{width:22px;height:22px;flex-basis:22px}.hero-copy h2{font-size:23px}.hero-yacht{min-height:170px}.grid{gap:7px}}
-</style></head>
+</style><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""></head>
 <body><div class="shell">
 <aside class="side"><div class="brand brand-lockup"><img src="./icon-v2.svg" alt="SHARM CRUISE" class="brand-icon"><span>SHARM CRUISE<small>DINNER CRUISE · ERP</small></span></div><hr>
 <nav class="nav" id="nav">
@@ -85,6 +85,7 @@ html{background:#071729}body{min-height:100vh;color:#eaf7ff;background:radial-gr
 </nav><div class="sidefoot">متصل بقاعدة Supabase<br>SHARM CRUISE · ERP<br>بيانات مركزية مشتركة</div></aside>
 <main class="main"><header class="top"><div><b id="topTitle">لوحة القيادة</b><div class="sub">إدارة الرحلات والحجوزات والحسابات من مكان واحد</div></div><div class="user" id="userBadge">● المدير الرئيسي</div><button id="logoutBtn" class="btn light" style="padding:8px 12px;font-size:11px" type="button">خروج</button></header>
 <div class="content" id="app"></div></main></div><div class="toast" id="toast"></div><div class="authgate" id="authGate"><div class="authcard"><div class="brand" style="color:#17445a">SHARM CRUISE</div><h2>تسجيل الدخول للنظام</h2><p>اتصال آمن بقاعدة بيانات SHARM CRUISE المركزية. أول حساب يتم إنشاؤه يحصل على صلاحية المدير الرئيسي.</p><form id="authForm"><label>البريد الإلكتروني</label><input name="email" type="email" autocomplete="username" required><label>كلمة المرور</label><input name="password" type="password" autocomplete="current-password" minlength="8" required><label id="authNameLabel" style="display:none">الاسم</label><input name="full_name" id="authFullName" placeholder="الاسم الكامل" style="display:none"><button class="btn" id="authSubmit">دخول</button></form><button class="btn light" id="authMode" type="button">إنشاء الحساب الأول</button><div class="authstatus" id="authStatus"></div><div class="connection">قاعدة البيانات: Supabase · EU Central</div></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL='https://rqfkdagusitctapgjpuq.supabase.co';
@@ -117,17 +118,18 @@ async function loadRemoteData(){
  sb.from('invoice_items').select('*,invoices(invoice_no,office_id,currency)'),
  sb.from('cash_handovers').select('*,cash_handover_lines(*)').order('created_at',{ascending:false})
  ]);
- const [vehicleResult,companyResult]=await Promise.all([
+ const [vehicleResult,companyResult,routePlanResult]=await Promise.all([
   sb.from('vehicles').select('*,transfer_companies(id,name)').order('vehicle_name'),
-  sb.from('transfer_companies').select('*').eq('is_active',true).order('name')
+  sb.from('transfer_companies').select('*').eq('is_active',true).order('name'),
+  sb.from('dispatch_route_plans').select('*,vehicles(vehicle_name),trips(trip_date)').order('created_at',{ascending:false}).limit(50)
  ]);
- for(const r of [...results,vehicleResult,companyResult])if(r.error)throw r.error;
+ for(const r of [...results,vehicleResult,companyResult,routePlanResult])if(r.error)throw r.error;
  const [boats,offices,hotels,areas,trips,bookings,transfers,items,moves,cases,messages,clients,invoices,invoiceItems,handovers]=results.map(r=>r.data);
- const vehicles=vehicleResult.data,transferCompanies=companyResult.data;
- db.vehicles=vehicles.map(v=>({id:v.id,companyId:v.company_id||'',company:v.transfer_companies?.name||'',name:v.vehicle_name,plate:v.plate_number||'',capacity:Number(v.capacity||0),active:!!v.is_active,driver:v.driver_name||'',phone:v.driver_phone||'',notes:v.notes||''}));
+ const vehicles=vehicleResult.data,transferCompanies=companyResult.data;db.dispatchRoutePlans=routePlanResult.data;
+ db.vehicles=vehicles.map(v=>({...v,id:v.id,companyId:v.company_id||'',company:v.transfer_companies?.name||'',companyName:v.transfer_companies?.name||'',name:v.vehicle_name,plate:v.plate_number||'',capacity:Number(v.capacity||0),active:!!v.is_active,driver:v.driver_name||'',phone:v.driver_phone||'',notes:v.notes||''}));
  db.transferCompanies=transferCompanies;
  db.boats=boats.map(b=>({id:b.id,name:b.name,capacity:Number(b.licensed_capacity||0),crew:Number(b.crew_count||0)}));db.offices=offices;db.hotels=hotels;db.areas=areas;db.trips=trips;
- db.bookings=bookings.map(b=>({dbId:b.id,bookingNo:b.booking_no,id:'SC-'+b.booking_no,office:b.offices?.name||'',officeId:b.office_id||'',hotel:b.hotels?.name||'',clientId:b.client_id||'',clientName:b.clients?.full_name||b.client_name||'',adult:b.adults,child:b.children,infant:b.infants,paxTotal:b.adults+b.children+b.infants,boat:b.trips?.boats?.name||'',status:b.status==='confirmed'?'مؤكد':b.status==='pending'?'مراجعة':b.status,date:b.trips?.trip_date||'',price:Number(b.unit_price||0),currency:b.currency,phone:b.client_phone||'',language:b.customer_language||'en',pickupTime:b.pickup_time||'',clientName:''}));
+ db.bookings=bookings.map(b=>({...b,dbId:b.id,dbStatus:b.status,bookingNo:b.booking_no,id:'SC-'+b.booking_no,office:b.offices?.name||'',officeId:b.office_id||'',hotel:b.hotels?.name||'',clientId:b.client_id||'',clientName:b.clients?.full_name||b.client_name||'',adult:b.adults,child:b.children,infant:b.infants,paxTotal:b.adults+b.children+b.infants,boat:b.trips?.boats?.name||'',status:b.status==='confirmed'?'مؤكد':b.status==='pending'?'مراجعة':b.status,date:b.trips?.trip_date||'',price:Number(b.unit_price||0),currency:b.currency,phone:b.client_phone||'',language:b.customer_language||'en',pickupTime:b.pickup_time||'',clientName:''}));
  db.transfers=transfers.map(t=>({id:t.id,bookingId:t.booking_id||'',bookingNo:t.bookings?.booking_no||'',office:t.bookings?.offices?.name||'',trip:t.trips?.trip_date||'',company:t.vehicles?.transfer_companies?.name||'',vehicle:t.vehicles?.vehicle_name||'',hotel:t.hotels?.name||'',area:t.hotels?.areas?.name||'غير محددة المنطقة',pickupTime:t.pickup_time||'',pax:t.passenger_count,cost:0,kind:t.direction==='outbound'?'ذهاب':t.direction==='return'?'عودة':'ذهاب وعودة',status:t.status}));
  db.inventoryItems=items.map(i=>({id:i.id,code:i.sku,name:i.name,unit:i.unit,minQty:Number(i.min_qty||0)}));
  db.inventoryMoves=moves.map(m=>({id:m.id,itemId:m.item_id,kind:({receipt:'استلام',issue:'صرف',return:'مرتجع',adjustment:'تسوية جرد'})[m.movement_type]||m.movement_type,qty:Number(m.quantity),reference:m.reference||'',party:m.party||'',note:m.notes||'',at:m.created_at}));
@@ -225,20 +227,25 @@ if(page==='inventory'){
  <div class="notice section">حركة المخزون مسجلة مركزيًا مع المستخدم والتاريخ والمرجع. الصرف لا يسمح بتجاوز الرصيد المتاح؛ التسوية تحتاج إدخال كمية موجبة ومراجعة الرصيد.</div>`;
 }
 if(page==='transfers'){
- const grouped=db.transfers.reduce((a,t)=>{const k=t.area||'غير محددة المنطقة';(a[k]=a[k]||[]).push(t);return a;},{});
- const keys=Object.keys(grouped),activeVehicles=(db.vehicles||[]).filter(v=>v.active);
- const vehicleOptions=activeVehicles.map(v=>'<option value="'+v.id+'">'+escapeHtml(v.company)+' · '+escapeHtml(v.name)+' · '+(v.capacity||'السعة غير مسجلة')+' راكب</option>').join('');
- let html='<div class="head"><div><h1>إدارة الترانسفير والأسطول</h1><p>أضف العربيات وقت ما تحتاجها، وحدد سعتها وبيانات السائق. مفيش أسطول ثابت مفروض عليك.</p></div></div>';
- html+='<div class="grid">'+metric('العربيات النشطة',activeVehicles.length,'متاحة للتوزيع الآن')+metric('إجمالي السعة النشطة',activeVehicles.reduce((n,v)=>n+v.capacity,0),'راكب حسب بياناتك')+metric('عربيات متوقفة',(db.vehicles||[]).filter(v=>!v.active).length,'يمكن إعادة تفعيلها')+metric('مشاوير مسجلة',db.transfers.length,'في قاعدة البيانات')+'</div>';
- html+='<div class="two section"><div class="card"><h3>إضافة عربية للأسطول</h3><p class="muted">بيانات العربية بتتسجل مرة واحدة، وتقدر توقفها أو ترجع تشغلها في أي وقت.</p><form id="fleetVehicleForm"><div class="formgrid"><div class="field"><label>شركة النقل</label><input name="company" required placeholder="اسم الشركة"></div><div class="field"><label>اسم / كود العربية</label><input name="vehicle" required placeholder="مثال: فان 01"></div><div class="field"><label>رقم اللوحة</label><input name="plate"></div><div class="field"><label>سعة الركاب</label><input name="capacity" type="number" min="1" max="100" required></div><div class="field"><label>اسم السائق</label><input name="driver"></div><div class="field"><label>موبايل السائق</label><input name="phone" inputmode="tel"></div></div><div class="field"><label>ملاحظات</label><input name="notes"></div><div class="actions"><button class="btn gold" type="submit">إضافة العربية</button></div></form></div>';
- html+='<div class="card"><h3>العربيات المسجلة</h3><div class="tablewrap"><table><tr><th>الشركة / العربية</th><th>اللوحة</th><th>السعة</th><th>السائق</th><th>الحالة</th><th>إجراء</th></tr>'+((db.vehicles||[]).map(v=>'<tr><td>'+escapeHtml(v.company)+' · '+escapeHtml(v.name)+'</td><td>'+escapeHtml(v.plate||'—')+'</td><td>'+v.capacity+'</td><td>'+escapeHtml(v.driver||'—')+'<br>'+escapeHtml(v.phone||'')+'</td><td>'+(v.active?'نشطة':'متوقفة')+'</td><td><button class="btn light" type="button" onclick="toggleFleetVehicle(\''+v.id+'\','+(v.active?'false':'true')+')">'+(v.active?'إيقاف':'تفعيل')+'</button></td></tr>').join('')||'<tr><td colspan="6">مفيش عربيات مسجلة لسه.</td></tr>')+'</table></div></div></div>';
- html+='<div class="card section"><h3>قائمة البيك أب حسب المناطق</h3>';
- if(!keys.length)html+='<div class="empty">لا توجد حجوزات في قائمة الترانسفير حتى الآن.</div>';
- keys.forEach(area=>{const rows=grouped[area];html+='<div class="section"><h3>'+escapeHtml(area)+' · '+rows.length+' حجز · '+rows.reduce((n,t)=>n+Number(t.pax||0),0)+' راكب</h3><div class="tablewrap"><table><tr><th>الحجز</th><th>المكتب</th><th>الفندق</th><th>الركاب</th><th>موعد البيك أب</th><th>السيارة</th><th>الحالة</th></tr>';rows.forEach(t=>{html+='<tr><td>SC-'+(t.bookingNo||'—')+'</td><td>'+escapeHtml(t.office||'—')+'</td><td>'+escapeHtml(t.hotel||'—')+'</td><td>'+t.pax+'</td><td>'+(t.pickupTime||'غير محدد')+'</td><td>'+escapeHtml(t.vehicle||'لم توزع')+'</td><td>'+(t.status==='planned'?'بانتظار التوزيع':escapeHtml(t.status))+'</td></tr>';});html+='</table></div></div>';});
- html+='</div><div class="card section"><h3>تسجيل مشوار يدوي بعربية مسجلة</h3><form id="transferForm"><div class="formgrid"><div class="field"><label>العربية النشطة</label><select name="vehicleId" required><option value="">اختر عربية</option>'+vehicleOptions+'</select></div><div class="field"><label>الفندق</label><input name="hotel" required></div><div class="field"><label>عدد الركاب</label><input name="pax" type="number" min="1" value="1" required></div><div class="field"><label>موعد البيك أب</label><input name="pickupTime" type="time"></div><div class="field"><label>تاريخ الرحلة</label><input name="tripDate" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></div><div class="field"><label>المركب</label><select name="boat" required>'+db.boats.map(b=>'<option value="'+escapeHtml(b.name)+'">'+escapeHtml(b.name)+'</option>').join('')+'</select></div><div class="field"><label>نوع المشوار</label><select name="kind"><option>ذهاب</option><option>عودة</option><option>ذهاب وعودة</option></select></div><div class="field"><label>التكلفة بالجنيه</label><input name="cost" type="number" min="0" value="0"></div></div><div class="actions"><button class="btn gold" type="submit">إضافة للمناوبة</button></div></form></div>';
- app.innerHTML=html;
-}
-if(page==='clients'){app.innerHTML=`<div class="head"><div><h1>إدارة العملاء</h1><p>ملف موحد لكل عميل مربوط بالحجوزات ورقم الواتساب.</p></div></div><div class="card"><h3>إضافة عميل</h3><form id="clientForm"><div class="formgrid">${field('اسم العميل','name','')}${field('رقم واتساب بكود الدولة','phone','+20')}${field('البريد الإلكتروني','email','')}${field('ملاحظات','notes','')}</div><div class="actions"><button class="btn">حفظ العميل</button></div></form></div><div class="card section"><h3>سجل العملاء · ${db.clients?.length||0}</h3>${db.clients?.length?`<div class="tablewrap"><table><tr><th>الاسم</th><th>الهاتف</th><th>البريد</th><th>عدد الحجوزات</th></tr>${db.clients.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.phone)}</td><td>${escapeHtml(c.email)}</td><td>${db.bookings.filter(b=>b.clientId===c.id).length}</td></tr>`).join('')}</table></div>`:'<div class="empty">لا يوجد عملاء مسجلون بعد.</div>'}</div>`}
+ const hotels=db.hotels||[],vehicles=db.vehicles||[],companies=db.transferCompanies||[];
+ const mapped=hotels.filter(h=>h.geocode_status==='verified'&&Number.isFinite(Number(h.latitude))&&Number.isFinite(Number(h.longitude)));
+ const pending=hotels.filter(h=>h.geocode_status!=='verified'||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined);
+ const trips=(db.trips||[]).filter(t=>t.status!=='cancelled');
+ app.innerHTML='<div class="head"><div><h1>مركز توزيع الترانسفير</h1><p>إدارة الأسطول والفنادق على الخريطة — السيارات تُضاف وقت الحاجة فقط.</p></div><span class="pill">'+vehicles.filter(v=>v.is_active).length+' سيارة نشطة</span></div>'+
+ '<div class="grid"><div class="card metric"><div class="label">الفنادق المسجلة</div><strong>'+hotels.length+'</strong><small>من قاعدة البيانات المركزية</small></div><div class="card metric"><div class="label">مواقع محددة</div><strong>'+mapped.length+'</strong><small>إحداثيات محفوظة</small></div><div class="card metric"><div class="label">تحتاج تحديد الموقع</div><strong>'+pending.length+'</strong><small>لا يتم تخمين إحداثياتها</small></div><div class="card metric"><div class="label">سيارات نشطة</div><strong>'+vehicles.filter(v=>v.is_active).length+'</strong><small>تُضاف من هنا</small></div></div>'+
+ '<div class="card section"><div class="head"><div><h3>خريطة الفنادق</h3><p>تظهر الفنادق التي تم إدخال إحداثياتها ومراجعتها فقط.</p></div><span class="pill">مسارات طرق تجريبية · تحتاج مراجعة قبل الاعتماد</span></div><div id="dispatchMap" style="height:390px;border-radius:16px;overflow:hidden;border:1px solid #74d7e533;background:#102b43"></div><div class="footnote">OpenStreetMap · لا توجد إحداثيات مفترضة.</div></div>'+
+ '<div class="two section"><div class="card"><h3>إضافة سيارة للأسطول</h3><form id="fleetVehicleForm"><div class="formgrid">'+
+ '<div class="field"><label>شركة النقل</label><input name="company" list="transferCompanyList" required><datalist id="transferCompanyList">'+companies.map(c=>'<option value="'+escapeHtml(c.name)+'">').join('')+'</datalist></div>'+
+ '<div class="field"><label>اسم / كود السيارة</label><input name="vehicle" required></div><div class="field"><label>رقم اللوحة</label><input name="plate"></div><div class="field"><label>سعة الركاب</label><input name="capacity" type="number" min="1" max="100" step="1" required></div><div class="field"><label>اسم السائق</label><input name="driver"></div><div class="field"><label>هاتف السائق</label><input name="phone"></div></div><div class="actions"><button class="btn">حفظ السيارة</button></div></form></div>'+
+ '<div class="card"><h3>تحديد / تحديث موقع فندق</h3><form id="hotelGeoForm"><div class="formgrid"><div class="field"><label>الفندق</label><select name="hotelId" required><option value="">اختر الفندق</option>'+hotels.map(h=>'<option value="'+h.id+'">'+escapeHtml(h.name)+'</option>').join('')+'</select></div><div class="field"><label>Latitude</label><input name="latitude" type="number" step="any" min="-90" max="90" required></div><div class="field"><label>Longitude</label><input name="longitude" type="number" step="any" min="-180" max="180" required></div><div class="field"><label>مصدر الموقع / رابط الخريطة</label><input name="source" placeholder="رابط أو Google Maps / OSM"></div><div class="field"><label>ملاحظة للمراجعة</label><input name="mapNotes"></div></div><div class="actions"><button class="btn">حفظ الإحداثيات كمراجَعة</button></div></form><p class="footnote">أدخل إحداثيات مؤكدة للفندق؛ لن يتم تخمينها تلقائيًا.</p></div></div>'+
+ '<div class="card section"><div class="head"><div><h3>مقترحات تحديد مواقع الفنادق</h3><p>البحث يقترح نقاطًا من خدمة الخرائط؛ لا يتم اعتمادها أو استخدامها في التوزيع قبل مراجعتك.</p></div><button class="btn light" type="button" id="searchHotelGeoCandidates">البحث عن مواقع الفنادق</button></div><div id="hotelGeoCandidates" class="section"><div class="empty">ابدأ البحث لجلب اقتراحات المواقع للفنادق غير المعتمدة.</div></div></div>'+
+ '<div class="card section"><h3>الأسطول المسجل · '+vehicles.length+'</h3>'+(vehicles.length?'<div class="tablewrap"><table><tr><th>الشركة</th><th>السيارة</th><th>اللوحة</th><th>السعة</th><th>السائق</th><th>الهاتف</th><th>الحالة</th><th>إجراء</th></tr>'+vehicles.map(v=>'<tr><td>'+escapeHtml(v.companyName||'—')+'</td><td>'+escapeHtml(v.vehicle_name)+'</td><td>'+escapeHtml(v.plate_number||'—')+'</td><td>'+(v.capacity||'غير مسجلة')+'</td><td>'+escapeHtml(v.driver_name||'—')+'</td><td>'+escapeHtml(v.driver_phone||'—')+'</td><td><span class="pill">'+(v.is_active?'نشطة':'متوقفة')+'</span></td><td>'+(currentRole==='manager'?'<button class="btn light" onclick="toggleFleetVehicle(\''+v.id+'\','+(!v.is_active)+')">'+(v.is_active?'إيقاف':'تفعيل')+'</button>':'—')+'</td></tr>').join('')+'</table></div>':'<div class="empty">مفيش عربيات مضافة لحد دلوقتي. أضف العربية وقت ما تحتاجها.</div>')+'</div>'+
+ '<div class="card section"><h3>فنادق بحاجة لمراجعة الموقع · '+pending.length+'</h3>'+(pending.length?'<div class="tablewrap"><table><tr><th>الفندق</th><th>المنطقة</th><th>العنوان</th></tr>'+pending.map(h=>'<tr><td>'+escapeHtml(h.name)+'</td><td>'+escapeHtml(h.areas?.name||'غير محددة')+'</td><td>'+escapeHtml(h.address||'—')+'</td></tr>').join('')+'</table></div>':'<div class="empty">كل الفنادق لها إحداثيات مسجلة.</div>')+'</div>'+
+ '<div class="card section"><h3>الحجوزات الجاهزة للتوزيع</h3><div class="field"><label>الرحلة</label><select id="dispatchTripSelect"><option value="">اختر الرحلة</option>'+trips.map(t=>'<option value="'+t.id+'">'+escapeHtml(t.trip_date)+' · '+escapeHtml(t.boats?.name||'مركب')+' · '+escapeHtml(t.departure_time||'موعد غير محدد')+'</option>').join('')+'</select></div><div id="dispatchBookings" class="section"><div class="empty">اختر رحلة لعرض الحجوزات.</div></div><div id="dispatchRouteResult" class="section"></div></div><div class="card section"><h3>مقترحات المسارات المحفوظة</h3>'+((db.dispatchRoutePlans||[]).length?'<div class="tablewrap"><table><tr><th>الرحلة</th><th>السيارة</th><th>المسار</th><th>الركاب</th><th>المسافة</th><th>الزمن التقديري</th><th>الحالة</th><th>الإجراء</th></tr>'+(db.dispatchRoutePlans||[]).map(p=>'<tr><td>'+escapeHtml(p.trips?.trip_date||'—')+'</td><td>'+escapeHtml(p.vehicles?.vehicle_name||'—')+'</td><td>'+(p.leg==='return'?'عودة':'ذهاب')+'</td><td>'+p.passenger_total+'/'+(p.capacity_snapshot||'—')+'</td><td>'+(p.total_distance_m===null?'—':(p.total_distance_m/1000).toFixed(1)+' كم')+'</td><td>'+(p.estimated_duration_s===null?'—':Math.round(p.estimated_duration_s/60)+' دقيقة')+'</td><td><span class="pill">'+(p.status==='suggested'?'مقترح':p.status==='approved'?'معتمد':p.status==='active'?'قيد التنفيذ':p.status==='completed'?'مكتمل':'ملغي')+'</span></td><td>'+(p.leg==='outbound'&&p.status==='suggested'&&['manager','operations'].includes(currentRole)?'<button class="btn light" type="button" onclick="approveDispatchRoutePlan(\''+p.id+'\')">اعتماد الذهاب والعودة</button>':p.leg==='return'?'يعتمد مع الذهاب':'—')+'</td></tr>').join('')+'</table></div>':'<div class="empty">لا توجد مقترحات محفوظة حتى الآن.</div>')+'</div>'+'</div>';
+ initDispatchMap(mapped);
+ const geoSearch=document.getElementById('searchHotelGeoCandidates');if(geoSearch)geoSearch.onclick=searchHotelGeoCandidates;
+ const ts=document.getElementById('dispatchTripSelect');if(ts)ts.onchange=()=>renderDispatchBookings(ts.value);
+}if(page==='clients'){app.innerHTML=`<div class="head"><div><h1>إدارة العملاء</h1><p>ملف موحد لكل عميل مربوط بالحجوزات ورقم الواتساب.</p></div></div><div class="card"><h3>إضافة عميل</h3><form id="clientForm"><div class="formgrid">${field('اسم العميل','name','')}${field('رقم واتساب بكود الدولة','phone','+20')}${field('البريد الإلكتروني','email','')}${field('ملاحظات','notes','')}</div><div class="actions"><button class="btn">حفظ العميل</button></div></form></div><div class="card section"><h3>سجل العملاء · ${db.clients?.length||0}</h3>${db.clients?.length?`<div class="tablewrap"><table><tr><th>الاسم</th><th>الهاتف</th><th>البريد</th><th>عدد الحجوزات</th></tr>${db.clients.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.phone)}</td><td>${escapeHtml(c.email)}</td><td>${db.bookings.filter(b=>b.clientId===c.id).length}</td></tr>`).join('')}</table></div>`:'<div class="empty">لا يوجد عملاء مسجلون بعد.</div>'}</div>`}
 if(page==='invoices'){const opts=(db.offices||[]).map(o=>`<option value="${o.id}">${escapeHtml(o.name)}</option>`).join('');app.innerHTML=`<div class="head"><div><h1>الفواتير المجمعة</h1><p>فاتورة واحدة لكل مكتب وعملة، تضم الحجوزات غير المفوترة فقط.</p></div></div><div class="card"><h3>إنشاء فاتورة</h3><form id="invoiceForm"><div class="formgrid"><div class="field"><label>المكتب</label><select name="officeId" required><option value="">اختر المكتب</option>${opts}</select></div><div class="field"><label>العملة</label><select name="currency"><option>EGP</option><option>USD</option><option>EUR</option><option>GBP</option><option>JOD</option></select></div>${field('ملاحظات','notes','')}</div><div class="notice section">سيتم تجميع كل الحجوزات غير المفوترة لهذا المكتب بنفس العملة.</div><div class="actions"><button class="btn">إنشاء الفاتورة</button></div></form></div><div class="card section"><h3>سجل الفواتير</h3>${db.invoices?.length?`<div class="tablewrap"><table><tr><th>رقم</th><th>المكتب</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr>${db.invoices.map(i=>`<tr><td>INV-${i.invoice_no}</td><td>${escapeHtml(i.office_name)}</td><td>${i.invoice_date}</td><td>${money(i.total)} ${i.currency}</td><td>${money(i.paid)} ${i.currency}</td><td>${money(i.balance)} ${i.currency}</td><td>${i.balance<=0?'مدفوعة':i.paid>0?'جزئية':'مفتوحة'}</td><td>${canEditFinancial(i.created_at)?`<button class="btn light" onclick="editInvoice('${i.id}')">تعديل</button>`:'—'}</td></tr>`).join('')}</table></div>`:'<div class="empty">لا توجد فواتير حتى الآن.</div>'}</div>`}
 if(page==='accounts'){app.innerHTML=`<div class="head"><div><h1>كشف حساب المكاتب</h1><p>إجمالي الفواتير والتحصيلات والمتبقي لكل مكتب وبكل عملة مستقلة.</p></div></div>${(db.offices||[]).map(o=>{const rows=(db.invoices||[]).filter(i=>i.office_id===o.id);const cs=[...new Set(rows.map(i=>i.currency))];return `<div class="card section"><h3>${escapeHtml(o.name)}</h3>${cs.length?cs.map(c=>{const a=rows.filter(i=>i.currency===c);return `<div class="kpis"><div class="card"><div class="label">الفواتير · ${c}</div><strong>${money(a.reduce((n,i)=>n+i.total,0))}</strong></div><div class="card"><div class="label">المدفوع</div><strong>${money(a.reduce((n,i)=>n+i.paid,0))}</strong></div><div class="card"><div class="label">الرصيد</div><strong>${money(a.reduce((n,i)=>n+i.balance,0))}</strong></div></div>`}).join(''):'<div class="empty">لا توجد حركة مالية مسجلة.</div>'}</div>`}).join('')}`}
 if(page==='cashbox'){app.innerHTML=`<div class="head"><div><h1>الخزنة ومحاضر التسليم</h1><p>تسليم يومي متعدد العملات مع تسجيل الفروقات وأسبابها.</p></div></div><div class="card"><h3>محضر تسليم يومي</h3><form id="cashHandoverForm"><div class="formgrid">${['EGP','USD','EUR','GBP','JOD'].map(c=>`<div class="field"><label>${c} المتوقع</label><input name="expected_${c}" type="number" min="0" step="0.01" value="0"></div><div class="field"><label>${c} الفعلي</label><input name="actual_${c}" type="number" min="0" step="0.01" value="0"></div>`).join('')}${field('سبب الفرق / ملاحظات','notes','')}</div><div class="actions"><button class="btn">حفظ المحضر</button></div></form></div><div class="card section"><h3>سجل محاضر التسليم</h3>${db.handovers?.length?`<div class="tablewrap"><table><tr><th>المحضر</th><th>التاريخ</th><th>الحالة</th><th>العملة</th><th>المتوقع</th><th>الفعلي</th><th>السبب</th><th>إجراء</th></tr>${db.handovers.map(h=>(h.cash_handover_lines||[]).map((l,idx)=>`<tr><td>HO-${h.handover_no}</td><td>${h.handover_date}</td><td>${h.status==='confirmed'?'معتمد':h.status==='pending'?'بانتظار اعتماد':escapeHtml(h.status)}${idx===0&&currentRole==='manager'&&h.status==='pending'?` <button class="btn gold" style="padding:5px 8px;font-size:10px" onclick="approveCashHandover('${h.id}')">اعتماد الاستلام</button>`:''}</td><td>${l.currency}</td><td>${money(l.expected_amount)}</td><td>${money(l.actual_amount)}</td><td>${escapeHtml(l.difference_reason||h.notes||'—')}</td><td>${h.status==='pending'&&canEditFinancial(h.created_at)?`<button class="btn light" onclick="editHandoverLine('${h.id}','${l.id}')">تعديل</button>`:'—'}</td></tr>`).join('')).join('')}</table></div>`:'<div class="empty">لا توجد محاضر تسليم.</div>'}</div>`}
@@ -270,6 +277,9 @@ function wireRemoteForms(){
  if(c)c.onsubmit=async e=>{e.preventDefault();if(!['manager','accounts'].includes(currentRole)){toast('تسجيل التحصيل متاح للحسابات والمدير');return;}const x=Object.fromEntries(new FormData(c));try{const office=await findOrCreateByName('offices',x.office);let invoiceId=null;if(String(x.invoice||'').trim()){const n=String(x.invoice).replace(/^INV-/i,'').trim();const iq=await sb.from('invoices').select('id,office_id,currency').eq('invoice_no',n).maybeSingle();if(iq.error)throw iq.error;if(!iq.data)throw new Error('رقم الفاتورة غير موجود');if(iq.data.office_id!==office.id)throw new Error('الفاتورة لا تخص هذا المكتب');if(iq.data.currency!==currencyCode(x.currency))throw new Error('عملة التحصيل لا تطابق عملة الفاتورة');invoiceId=iq.data.id;}const res=await sb.from('payments').insert({office_id:office.id,invoice_id:invoiceId,amount:Number(x.amount),currency:currencyCode(x.currency),payment_method:x.method,received_by:currentUser.id,notes:[x.booking&&('Booking '+x.booking),x.purpose].filter(Boolean).join(' · ')}).select('receipt_no').single();if(res.error)throw res.error;if(invoiceId){const inv=await sb.from('invoice_balances').select('balance').eq('id',invoiceId).single();if(!inv.error){await sb.from('invoices').update({status:Number(inv.data.balance)<=0?'paid':'part_paid'}).eq('id',invoiceId);}}await refreshRemote();toast('تم تسجيل سند التحصيل رقم '+res.data.receipt_no);}catch(err){toast('تعذر تسجيل التحصيل: '+(err.message||err));}};
  const vf=document.getElementById('fleetVehicleForm');
  if(vf)vf.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('إدارة الأسطول متاحة للمدير فقط');return;}const x=Object.fromEntries(new FormData(vf));const capacity=Number(x.capacity);if(!Number.isInteger(capacity)||capacity<1||capacity>100){toast('سعة العربية لازم تكون من 1 إلى 100 راكب');return;}try{const company=await findOrCreateByName('transfer_companies',x.company);const dup=await sb.from('vehicles').select('id').eq('company_id',company.id).ilike('vehicle_name',x.vehicle).maybeSingle();if(dup.error)throw dup.error;if(dup.data)throw new Error('العربية دي مسجلة بالفعل لنفس الشركة');const r=await sb.from('vehicles').insert({company_id:company.id,vehicle_name:x.vehicle.trim(),plate_number:x.plate.trim()||null,capacity,driver_name:x.driver.trim()||null,driver_phone:x.phone.trim()||null,notes:x.notes.trim()||null,is_active:true}).select('id').single();if(r.error)throw r.error;await refreshRemote();toast('تمت إضافة العربية للأسطول');}catch(err){toast('تعذرت إضافة العربية: '+(err.message||err));}};
+ const geoForm=document.getElementById('hotelGeoForm');
+ if(geoForm)geoForm.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('اعتماد مواقع الفنادق للمدير فقط');return;}const x=Object.fromEntries(new FormData(geoForm));const lat=Number(x.latitude),lng=Number(x.longitude);if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180){toast('الإحداثيات غير صحيحة');return;}if(!confirm('أكدت إن الإحداثيات دي تخص الفندق المختار بعد مراجعتها؟'))return;try{const r=await sb.from('hotels').update({latitude:lat,longitude:lng,geocode_status:'verified',geocode_source:x.source.trim()||'manual',coordinates_verified_at:new Date().toISOString(),map_notes:x.mapNotes.trim()||null}).eq('id',x.hotelId);if(r.error)throw r.error;await refreshRemote();toast('تم حفظ موقع الفندق كمراجَع');}catch(err){toast('تعذر حفظ الموقع: '+(err.message||err));}};
+
  const tr=document.getElementById('transferForm');
  if(tr)tr.onsubmit=async e=>{e.preventDefault();if(!['manager','operations'].includes(currentRole)){toast('تسجيل مشوار الترانسفير متاح للمدير والتشغيل');return;}const x=Object.fromEntries(new FormData(tr));try{const vehicle=db.vehicles.find(v=>v.id===x.vehicleId&&v.active);if(!vehicle)throw new Error('اختر عربية نشطة');if(!vehicle.capacity||Number(x.pax)>vehicle.capacity)throw new Error('عدد الركاب أكبر من سعة العربية المسجلة');const boat=db.boats.find(b=>b.name===x.boat);if(!boat)throw new Error('اختر المركب');const hotel=await findOrCreateByName('hotels',x.hotel);let tq=await sb.from('trips').select('id').eq('trip_date',x.tripDate).eq('boat_id',boat.id).maybeSingle();if(tq.error)throw tq.error;let trip=tq.data;if(!trip){const t=await sb.from('trips').insert({trip_date:x.tripDate,boat_id:boat.id,trip_type:'regular',status:'scheduled',pier_fee:5000}).select('id').single();if(t.error)throw t.error;trip=t.data;}const direction=x.kind==='ذهاب'?'outbound':x.kind==='عودة'?'return':'round_trip';const saved=await sb.rpc('create_manual_transfer_atomic',{p_trip_id:trip.id,p_vehicle_id:vehicle.id,p_hotel_id:hotel.id,p_passenger_count:Number(x.pax),p_direction:direction,p_pickup_time:x.pickupTime||null,p_notes:'Manual transfer entry'});if(saved.error)throw saved.error;if(Number(x.cost)>0){const cost=await sb.from('operational_expenses').insert({trip_id:trip.id,expense_type:'ترانسفير',amount:Number(x.cost),currency:'EGP',paid_to:vehicle.company,expense_date:x.tripDate,created_by:currentUser.id,notes:'Vehicle '+vehicle.name});if(cost.error)throw cost.error;}await refreshRemote();toast('تم حفظ مشوار الترانسفير مركزيًا بعد التحقق من سعة العربية');}catch(err){toast('تعذر حفظ الترانسفير: '+(err.message||err));}};
 
@@ -333,6 +343,208 @@ async function approveCashHandover(id){
   await refreshRemote();
   toast('تم اعتماد محضر HO-'+row.handover_no);
  }catch(err){toast('تعذر اعتماد المحضر: '+(err.message||err));}
+}
+function initDispatchMap(hotels){
+ const el=document.getElementById('dispatchMap');if(!el)return;
+ if(!window.L){el.innerHTML='<div class="empty">تعذر تحميل مكتبة الخريطة. حدّث الصفحة مع اتصال بالإنترنت.</div>';return;}
+ const map=L.map(el,{scrollWheelZoom:false}).setView([27.9158,34.3300],11);dispatchMapInstance=map;
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ const pts=[];hotels.forEach(h=>{const lat=Number(h.latitude),lng=Number(h.longitude);if(Number.isFinite(lat)&&Number.isFinite(lng)){L.marker([lat,lng]).addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة'));pts.push([lat,lng]);}});
+ if(pts.length)map.fitBounds(pts,{padding:[28,28],maxZoom:14});setTimeout(()=>map.invalidateSize(),180);
+}
+let dispatchMapInstance=null,dispatchRouteLayer=null,dispatchPreview=null;
+function renderDispatchBookings(tripId){
+ const host=document.getElementById('dispatchBookings');if(!host)return;
+ dispatchPreview=null;
+ const result=document.getElementById('dispatchRouteResult');if(result)result.innerHTML='';
+ if(!tripId){host.innerHTML='<div class="empty">اختر رحلة لعرض الحجوزات.</div>';return;}
+ const rows=(db.bookings||[]).filter(b=>b.trip_id===tripId&&b.dbStatus==='confirmed').sort((a,b)=>String(a.pickup_time||'').localeCompare(String(b.pickup_time||'')));
+ if(!rows.length){host.innerHTML='<div class="empty">لا توجد حجوزات مؤكدة للرحلة دي.</div>';return;}
+ const active=(db.vehicles||[]).filter(v=>v.is_active);
+ host.innerHTML='<div class="field"><label>اختار العربيات المتاحة للتوزيع</label><div class="grid">'+(active.length?active.map(v=>'<label class="choice"><input type="checkbox" class="dispatchVehicleChoice" value="'+v.id+'"> '+escapeHtml(v.vehicle_name)+' · سعة '+(v.capacity||'غير مسجلة')+'</label>').join(''):'<div class="empty">مفيش عربيات نشطة. أضف عربياتك من إدارة الأسطول.</div>')+'</div></div>'+
+ '<div class="tablewrap"><table><tr><th>اختيار</th><th>الحجز</th><th>الفندق</th><th>الركاب</th><th>البيك أب</th><th>الموقع</th></tr>'+
+ rows.map(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);const ok=h&&h.geocode_status==='verified'&&h.latitude!==null&&h.longitude!==null;return '<tr><td><input type="checkbox" class="dispatchBookingChoice" value="'+b.dbId+'" checked></td><td>SC-'+b.booking_no+'</td><td>'+escapeHtml(h?.name||'غير محدد')+'</td><td>'+(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))+'</td><td>'+(b.pickup_time||'غير محدد')+'</td><td>'+(ok?'<span class="pill">موقع معتمد</span>':'<span class="pill warn">محتاج مراجعة موقع</span>')+'</td></tr>';}).join('')+'</table></div>'+
+ '<div class="actions"><button class="btn" id="previewDispatchRoute">وزّع الحجوزات على العربيات واحسب المسارات</button></div>'+
+ '<p class="footnote">التوزيع يراعي سعة كل عربية مختارة. لا يتم اعتماد أي مسار أو إرسال تعليمات للسائق تلقائيًا.</p>';
+ const btn=document.getElementById('previewDispatchRoute');if(btn)btn.onclick=()=>previewDispatchRoute(tripId);
+}
+let hotelGeoCandidates=[];
+function normalizeGeoName(value){return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\u0600-\u06ff]+/g,' ').trim();}
+function geoNameScore(hotelName,resultName){
+ const a=normalizeGeoName(hotelName).split(/\s+/).filter(x=>x.length>2),b=normalizeGeoName(resultName).split(/\s+/).filter(x=>x.length>2);
+ if(!a.length||!b.length)return 0;
+ return a.filter(x=>b.some(y=>y===x||y.includes(x)||x.includes(y))).length/a.length;
+}
+async function searchHotelGeoCandidates(){
+ const host=document.getElementById('hotelGeoCandidates'),btn=document.getElementById('searchHotelGeoCandidates');if(!host)return;
+ const hotels=(db.hotels||[]).filter(h=>h.geocode_status!=='verified');
+ if(!hotels.length){host.innerHTML='<div class="empty">كل الفنادق لديها مواقع معتمدة.</div>';return;}
+ if(btn){btn.disabled=true;btn.textContent='جارٍ البحث...';}
+ hotelGeoCandidates=[];host.innerHTML='<div class="notice">جارٍ البحث عن مواقع '+hotels.length+' فندقًا. كل نتيجة ستظل مقترحًا غير معتمد.</div>';
+ try{
+  for(let i=0;i<hotels.length;i++){
+   const h=hotels[i];host.innerHTML='<div class="notice">البحث '+(i+1)+' من '+hotels.length+' · '+escapeHtml(h.name)+'</div>';
+   const response=await fetch('https://photon.komoot.io/api/?limit=8&q='+encodeURIComponent(h.name+', Sharm El Sheikh, South Sinai, Egypt'));
+   if(!response.ok)throw new Error('خدمة البحث عن المواقع غير متاحة حاليًا');
+   const data=await response.json();
+   const features=(data.features||[]).map(f=>{
+    const p=f.properties||{},coords=f.geometry?.coordinates||[],label=[p.name,p.street,p.district,p.city,p.state,p.country].filter(Boolean).join(' · ');
+    const region=[p.city,p.county,p.state,p.district].filter(Boolean).join(' ').toLowerCase(),country=String(p.countrycode||'').toLowerCase();
+    return {hotelId:h.id,hotelName:h.name,label,latitude:Number(coords[1]),longitude:Number(coords[0]),score:geoNameScore(h.name,p.name||p.street||''),correctCountry:country==='eg'||/egypt|مصر/i.test(p.country||''),correctRegion:!region||/(sharm|sinai|جنوب سيناء|شرم)/i.test(region),source:'Photon / OpenStreetMap'};
+   }).filter(x=>Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)&&x.latitude>=27&&x.latitude<=29&&x.longitude>=33&&x.longitude<=35&&x.correctCountry&&x.correctRegion&&x.score>=0.45).sort((a,b)=>b.score-a.score).slice(0,3);
+   hotelGeoCandidates.push(...features);await new Promise(resolve=>setTimeout(resolve,350));
+  }
+  renderHotelGeoCandidates();
+ }catch(err){host.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
+ finally{if(btn){btn.disabled=false;btn.textContent='إعادة البحث عن المواقع';}}
+}
+function renderHotelGeoCandidates(){
+ const host=document.getElementById('hotelGeoCandidates');if(!host)return;
+ if(!hotelGeoCandidates.length){host.innerHTML='<div class="empty">لم يتم العثور على اقتراحات مطابقة بدرجة كافية. أدخل الموقع يدويًا أو راجع اسم الفندق.</div>';return;}
+ host.innerHTML='<div class="tablewrap"><table><tr><th>الفندق في النظام</th><th>نتيجة البحث</th><th>تطابق الاسم</th><th>الإحداثيات</th><th>إجراء</th></tr>'+hotelGeoCandidates.map((c,i)=>'<tr><td>'+escapeHtml(c.hotelName)+'</td><td>'+escapeHtml(c.label||'نتيجة غير معنونة')+'</td><td>'+Math.round(c.score*100)+'%</td><td>'<a href="https://www.openstreetmap.org/?mlat='+c.latitude+'&mlon='+c.longitude+'#map=17/'+c.latitude+'/'+c.longitude+'" target="_blank" rel="noopener">فتح النقطة على الخريطة</a><br>'+c.latitude.toFixed(6)+', '+c.longitude.toFixed(6)+'</td><td><button class="btn light" type="button" data-geo-candidate="'+i+'">تحميل للمراجعة</button></td></tr>').join('')+'</table></div><p class="footnote">درجة التطابق آلية وليست إثباتًا لهوية الفندق. راجع الموقع على الخريطة قبل الحفظ.</p>';
+ host.querySelectorAll('[data-geo-candidate]').forEach(button=>button.onclick=()=>chooseHotelGeoCandidate(Number(button.dataset.geoCandidate)));
+}
+function chooseHotelGeoCandidate(index){
+ const c=hotelGeoCandidates[index],form=document.getElementById('hotelGeoForm');if(!c||!form)return;
+ form.elements.hotelId.value=c.hotelId;form.elements.latitude.value=c.latitude;form.elements.longitude.value=c.longitude;form.elements.source.value=c.source;
+ form.elements.mapNotes.value='مقترح غير معتمد: '+c.label+' · تطابق الاسم '+Math.round(c.score*100)+'% — راجع النقطة على الخريطة قبل الاعتماد.';
+ form.scrollIntoView({behavior:'smooth',block:'center'});toast('تم تحميل الموقع للمراجعة فقط؛ لم يتم اعتماده بعد');
+}
+async function resolveWatanyaMarina(){
+ const url='https://photon.komoot.io/api/?limit=10&q='+encodeURIComponent('Watanya Marina, Sharm El Sheikh, South Sinai, Egypt');
+ const response=await fetch(url);if(!response.ok)throw new Error('تعذر تحديد موقع وطنية مارينا من خدمة الخرائط');
+ const data=await response.json();
+ const candidates=(data.features||[]).filter(f=>{
+  const p=f.properties||{},name=[p.name,p.street,p.locality,p.city,p.county].filter(Boolean).join(' ').toLowerCase();
+  return /(watanya|watania|wataneya)/.test(name)&&/(sharm|sinai)/.test(name);
+ });
+ if(!candidates.length)throw new Error('لم يتم التحقق من إحداثيات وطنية مارينا بالاسم؛ لم يتم استخدام نقطة تخمينية');
+ const chosen=candidates[0],coords=chosen.geometry?.coordinates;
+ if(!coords||!Number.isFinite(Number(coords[0]))||!Number.isFinite(Number(coords[1])))throw new Error('نتيجة موقع المارينا غير صالحة');
+ return {longitude:Number(coords[0]),latitude:Number(coords[1]),label:[chosen.properties.name,chosen.properties.city,chosen.properties.country].filter(Boolean).join(' · ')};
+}
+async function previewDispatchRoute(tripId){
+ const result=document.getElementById('dispatchRouteResult');if(!result)return;
+ const ids=[...document.querySelectorAll('.dispatchBookingChoice:checked')].map(x=>x.value);
+ const selectedIds=[...document.querySelectorAll('.dispatchVehicleChoice:checked')].map(x=>x.value);
+ const vehicles=(db.vehicles||[]).filter(v=>selectedIds.includes(v.id));
+ if(!ids.length){toast('اختار الحجوزات المطلوب توزيعها');return;}
+ if(!vehicles.length){toast('اختار عربية واحدة على الأقل');return;}
+ if(vehicles.some(v=>!Number.isInteger(Number(v.capacity))||Number(v.capacity)<1)){toast('فيه عربية سعتها غير مسجلة؛ أكمل بياناتها من إدارة الأسطول');return;}
+ const bookings=(db.bookings||[]).filter(b=>ids.includes(b.dbId));
+ if(bookings.length!==ids.length){toast('بعض الحجوزات لم تعد متاحة؛ حدّث الشاشة');return;}
+ const hotelById=new Map((db.hotels||[]).map(h=>[h.id,h]));
+ if(bookings.some(b=>{const h=hotelById.get(b.hotel_id);return !h||h.geocode_status!=='verified'||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined;})){toast('لازم تعتمد إحداثيات كل الفنادق المختارة الأول');return;}
+ const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0,hotelIds:new Set()}));
+ const clusters=new Map();
+ bookings.forEach(b=>{
+  const h=hotelById.get(b.hotel_id),pax=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);
+  const c=clusters.get(h.id)||{hotel:h,bookings:[],pax:0};c.bookings.push(b);c.pax+=pax;clusters.set(h.id,c);
+ });
+ const distanceKm=(aLat,aLon,bLat,bLon)=>{
+  const rad=x=>x*Math.PI/180,dl=rad(bLat-aLat),dn=rad(bLon-aLon);
+  const z=Math.sin(dl/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dn/2)**2;
+  return 6371*2*Math.atan2(Math.sqrt(z),Math.sqrt(1-z));
+ };
+ const addBookings=(bin,list,hotel)=>{
+  if(!bin.hotelIds.has(hotel.id)){
+   const old=bin.hotelCount;bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);bin.hotelCount++;bin.hotelIds.add(hotel.id);
+  }
+  bin.bookings.push(...list);bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
+ };
+ for(const cluster of [...clusters.values()].sort((a,b)=>b.pax-a.pax)){
+  const candidates=bins.filter(x=>x.pax+cluster.pax<=Number(x.vehicle.capacity));
+  if(candidates.length){
+   const occupied=candidates.filter(x=>x.hotelCount>0);
+   const pool=occupied.length?occupied:candidates;
+   pool.sort((a,b)=>{
+    const score=x=>(x.hotelCount?distanceKm(x.lat,x.lon,Number(cluster.hotel.latitude),Number(cluster.hotel.longitude)):0)+(x.pax/Number(x.vehicle.capacity))*4;
+    return score(a)-score(b);
+   });
+   addBookings(pool[0],cluster.bookings,cluster.hotel);
+  }else{
+   for(const booking of [...cluster.bookings].sort((a,b)=>(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))-(Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0)))){
+    const pax=Number(booking.adults||0)+Number(booking.children||0)+Number(booking.infants||0);
+    const options=bins.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.pax/Number(a.vehicle.capacity))-(b.pax/Number(b.vehicle.capacity)));
+    if(!options.length){toast('السعات المختارة لا تكفي كل الركاب. اختار عربيات إضافية أو راجع السعات.');return;}
+    addBookings(options[0],[booking],cluster.hotel);
+   }
+  }
+ }
+ const used=bins.filter(x=>x.bookings.length);
+ result.innerHTML='<div class="notice">جارٍ تحديد وطنية مارينا وحساب خط التجميع والعودة لكل عربية…</div>';
+ try{
+  const marina=await resolveWatanyaMarina(),routePlans=[];
+  for(const bin of used){
+   const byHotel=new Map();
+   bin.bookings.forEach(b=>{const h=hotelById.get(b.hotel_id),old=byHotel.get(h.id)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(h.id,old);});
+   const stops=[...byHotel.values()];
+   // Pickup time is optional booking information, not a dispatch-order rule.
+   // Optimize the hotel sequence on the road network and finish at the marina.
+   const outboundCoords=[...stops.map(x=>Number(x.hotel.longitude)+','+Number(x.hotel.latitude)),marina.longitude+','+marina.latitude].join(';');
+   const outUrl='https://router.project-osrm.org/trip/v1/driving/'+outboundCoords+'?roundtrip=false&source=any&destination=last&overview=full&geometries=geojson&steps=false';
+   const outResponse=await fetch(outUrl);if(!outResponse.ok)throw new Error('تعذر حساب ترتيب الفنادق إلى المارينا');
+   const outData=await outResponse.json();if(outData.code!=='Ok'||!outData.trips?.[0]||!Array.isArray(outData.waypoints)||outData.waypoints.length!==stops.length+1)throw new Error('خدمة الطرق لم تستطع ترتيب الفنادق جغرافيًا حتى وطنية مارينا');
+   const outOrdered=stops.map((stop,index)=>({stop,waypointIndex:outData.waypoints[index].waypoint_index})).sort((a,b)=>a.waypointIndex-b.waypointIndex);
+   const outboundRoute=outData.trips[0];
+   const returnStops=[...outOrdered].reverse();
+   const returnCoords=[marina.longitude+','+marina.latitude,...returnStops.map(x=>Number(x.stop.hotel.longitude)+','+Number(x.stop.hotel.latitude))].join(';');
+   const retUrl='https://router.project-osrm.org/route/v1/driving/'+returnCoords+'?overview=full&geometries=geojson&steps=false';
+   const retResponse=await fetch(retUrl);if(!retResponse.ok)throw new Error('تعذر حساب خط العودة من المارينا إلى الفنادق');
+   const retData=await retResponse.json();if(retData.code!=='Ok'||!retData.routes?.[0])throw new Error('خدمة الطرق لم تجد مسار العودة لإحدى السيارات');
+   const outTrip=outboundRoute,retTrip=retData.routes[0];
+   routePlans.push({
+    vehicleId:bin.vehicle.id,vehicleName:bin.vehicle.vehicle_name,capacity:Number(bin.vehicle.capacity),pax:bin.pax,bookings:bin.bookings,
+    ordered:outOrdered,returnStops,geometry:outTrip.geometry, distance:Math.round(outTrip.distance),duration:Math.round(outTrip.duration),
+    returnGeometry:retTrip.geometry,returnDistance:Math.round(retTrip.distance),returnDuration:Math.round(retTrip.duration)
+   });
+  }
+  if(dispatchMapInstance&&dispatchRouteLayer){dispatchMapInstance.removeLayer(dispatchRouteLayer);dispatchRouteLayer=null;}
+  if(dispatchMapInstance){
+   dispatchRouteLayer=L.layerGroup().addTo(dispatchMapInstance);
+   const colors=['#18c6d8','#8b75e8','#d7a84b','#2c9b82','#e17a9a'];
+   routePlans.forEach((p,i)=>{
+    L.geoJSON(p.geometry,{style:{color:colors[i%colors.length],weight:5,opacity:.95}}).addTo(dispatchRouteLayer);
+    L.geoJSON(p.returnGeometry,{style:{color:colors[i%colors.length],weight:4,opacity:.55,dashArray:'8 7'}}).addTo(dispatchRouteLayer);
+   });
+   const bounds=dispatchRouteLayer.getBounds();if(bounds.isValid())dispatchMapInstance.fitBounds(bounds,{padding:[30,30]});
+  }
+  dispatchPreview={tripId,marina,routes:routePlans.map(p=>({
+   vehicleId:p.vehicleId,bookingIds:p.bookings.map(b=>b.dbId),geometry:p.geometry,distance:p.distance,duration:p.duration,pax:p.pax,capacity:p.capacity,
+   outboundHotelIds:p.ordered.map(x=>x.stop.hotel.id),returnGeometry:p.returnGeometry,returnDistance:p.returnDistance,returnDuration:p.returnDuration,returnHotelIds:p.returnStops.map(x=>x.stop.hotel.id)
+  }))};
+  result.innerHTML='<div class="card"><h3>خطوط الترانسفير · وطنية مارينا</h3><div class="notice">نقطة التجمع: '+escapeHtml(marina.label||'Watanya Marina, Sharm El Sheikh')+' · الخط المتصل: فنادق ← المارينا · الخط المتقطع: المارينا ← الفنادق</div>'+
+  routePlans.map(p=>'<div class="section"><h4>'+escapeHtml(p.vehicleName)+' · '+p.pax+'/'+p.capacity+' راكب</h4><div class="grid"><div class="metric"><div class="label">ذهاب التجميع إلى المارينا</div><strong>'+(p.distance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.duration/60)+' دقيقة تقديريًا</small></div><div class="metric"><div class="label">عودة الركاب للفنادق</div><strong>'+(p.returnDistance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.returnDuration/60)+' دقيقة تقديريًا</small></div></div><h4>ترتيب التجميع · الفنادق إلى المارينا</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب'+'</li>').join('')+'<li><strong>وطنية مارينا · تسليم الركاب للمركب</strong></li></ol><h4>العودة بعد انتهاء الرحلة · من وطنية مارينا إلى فنادق نفس ركاب السيارة</h4><ol><li><strong>وطنية مارينا · بداية خط العودة</strong></li>'+p.returnStops.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol></div>').join('')+
+  '<div class="notice">الزمن تقديري من OSRM العام. توزيع الركاب يعتمد على قرب الفنادق وسعة العربيات، وترتيب الفنادق يحسبه مسار الطرق؛ وقت البيك أب المسجل بالحجز اختياري ولا يتحكم في التوزيع أو ترتيب المرور. العودة تبدأ من المارينا إلى فنادق نفس ركاب السيارة بترتيب عكسي مقترح قابل للمراجعة.</div></div>'+
+  '<div class="actions"><button class="btn" id="saveSuggestedRoute">حفظ الذهاب والعودة لكل العربيات معًا</button></div><p class="footnote">الحفظ ينشئ مقترحات الذهاب والعودة؛ راجع كل مسار قبل الاعتماد. لا يتم إرسال تعليمات للسائق.</p>';
+  document.getElementById('saveSuggestedRoute').onclick=saveSuggestedDispatchRoute;
+ }catch(err){dispatchPreview=null;result.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
+}
+async function saveSuggestedDispatchRoute(){
+ if(currentRole!=='manager'&&currentRole!=='operations'){toast('حفظ مقترحات التوزيع متاح للمدير والتشغيل فقط');return;}
+ if(!dispatchPreview?.routes?.length){toast('احسب التوزيع الأول');return;}
+ const p=dispatchPreview,btn=document.getElementById('saveSuggestedRoute');
+ if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ الذهاب والعودة...';}
+ try{
+  const payload=p.routes.map(r=>({
+   vehicle_id:r.vehicleId,booking_ids:r.bookingIds,outbound_geometry:r.geometry,outbound_distance_m:r.distance,outbound_duration_s:r.duration,
+   passenger_total:r.pax,capacity_snapshot:r.capacity,outbound_hotel_ids:r.outboundHotelIds,return_geometry:r.returnGeometry,return_distance_m:r.returnDistance,
+   return_duration_s:r.returnDuration,return_hotel_ids:r.returnHotelIds
+  }));
+  const r=await sb.rpc('create_multi_vehicle_round_trip_dispatch_suggestions',{p_trip_id:p.tripId,p_routes:payload});
+  if(r.error)throw r.error;
+  dispatchPreview=null;await refreshRemote();
+  toast('تم حفظ مسارات الذهاب والعودة لكل العربيات — مقترحات غير معتمدة');
+ }catch(err){
+  toast('تعذر حفظ خطوط الترانسفير: '+(err.message||err));
+  if(btn){btn.disabled=false;btn.textContent='حفظ الذهاب والعودة لكل العربيات معًا';}
+ }
+}
+async function approveDispatchRoutePlan(planId){
+ if(!['manager','operations'].includes(currentRole)){toast('اعتماد المسارات متاح للمدير والتشغيل فقط');return;}
+ if(!confirm('تأكيد اعتماد مسار الذهاب والعودة لهذه السيارة؟ سيتم تحويل تكليفات الحجوزات إلى حالة مسندة، ولن يتم إرسال رسالة للسائق تلقائيًا.'))return;
+ try{const r=await sb.rpc('approve_dispatch_route_plan',{p_plan_id:planId});if(r.error)throw r.error;await refreshRemote();toast('تم اعتماد الذهاب والعودة وإسناد '+(r.data?.assigned_bookings||0)+' حجز');}
+ catch(err){toast('تعذر اعتماد المسار: '+(err.message||err));}
 }
 function escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
 function parseIntakeText(text){
