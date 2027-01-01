@@ -323,7 +323,43 @@ function wireRemoteForms(){
   }catch(err){toast('تعذر حفظ الحجز: '+(err.message||err));if(f.isConnected){delete f.dataset.submitting;const btn=f.querySelector('button[type=submit],button:not([type])');if(btn){btn.disabled=false;btn.textContent='حفظ الحجز';}}}
  };
  const c=document.getElementById('collectionForm');
- if(c)c.onsubmit=async e=>{e.preventDefault();if(!['manager','accounts'].includes(currentRole)){toast('تسجيل التحصيل متاح للحسابات والمدير');return;}const x=Object.fromEntries(new FormData(c));try{const office=await findOrCreateByName('offices',x.office);let invoiceId=null;if(String(x.invoice||'').trim()){const n=String(x.invoice).replace(/^INV-/i,'').trim();const iq=await sb.from('invoices').select('id,office_id,currency').eq('invoice_no',n).maybeSingle();if(iq.error)throw iq.error;if(!iq.data)throw new Error('رقم الفاتورة غير موجود');if(iq.data.office_id!==office.id)throw new Error('الفاتورة لا تخص هذا المكتب');if(iq.data.currency!==currencyCode(x.currency))throw new Error('عملة التحصيل لا تطابق عملة الفاتورة');invoiceId=iq.data.id;}const res=await sb.from('payments').insert({office_id:office.id,invoice_id:invoiceId,amount:Number(x.amount),currency:currencyCode(x.currency),payment_method:x.method,received_by:currentUser.id,notes:[x.booking&&('Booking '+x.booking),x.purpose].filter(Boolean).join(' · ')}).select('receipt_no').single();if(res.error)throw res.error;if(invoiceId){const inv=await sb.from('invoice_balances').select('balance').eq('id',invoiceId).single();if(!inv.error){await sb.from('invoices').update({status:Number(inv.data.balance)<=0?'paid':'part_paid'}).eq('id',invoiceId);}}await refreshRemote();toast('تم تسجيل سند التحصيل رقم '+res.data.receipt_no);}catch(err){toast('تعذر تسجيل التحصيل: '+(err.message||err));}};
+ if(c)c.onsubmit=async e=>{
+  e.preventDefault();
+  if(c.dataset.submitting==='1')return;
+  if(!['manager','accounts'].includes(currentRole)){toast('تسجيل التحصيل متاح للحسابات والمدير');return;}
+  const x=Object.fromEntries(new FormData(c));
+  const amount=Number(x.amount);
+  if(!Number.isFinite(amount)||amount<=0){toast('اكتب مبلغ تحصيل أكبر من صفر');return;}
+  if(!x.currency||!x.method){toast('اختر عملة وطريقة التحصيل');return;}
+  c.dataset.submitting='1';
+  const submitBtn=c.querySelector('button[type=submit],button:not([type])');
+  if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='جارٍ تسجيل السند...';}
+  try{
+   const office=await findOrCreateByName('offices',x.office);
+   let invoiceId=null;
+   if(String(x.invoice||'').trim()){
+    const n=String(x.invoice).replace(/^INV-/i,'').trim();
+    if(!/^\\d+$/.test(n))throw new Error('رقم الفاتورة غير صحيح');
+    const iq=await sb.from('invoices').select('id,office_id,currency,status').eq('invoice_no',n).maybeSingle();
+    if(iq.error)throw iq.error;
+    if(!iq.data)throw new Error('رقم الفاتورة غير موجود');
+    if(iq.data.office_id!==office.id)throw new Error('الفاتورة لا تخص هذا المكتب');
+    if(iq.data.currency!==currencyCode(x.currency))throw new Error('عملة التحصيل لا تطابق عملة الفاتورة');
+    if(iq.data.status==='cancelled')throw new Error('لا يمكن التحصيل على فاتورة ملغاة');
+    invoiceId=iq.data.id;
+   }
+   const res=await sb.from('payments').insert({office_id:office.id,invoice_id:invoiceId,amount,currency:currencyCode(x.currency),payment_method:x.method,received_by:currentUser.id,notes:[x.booking&&('Booking '+x.booking),x.purpose].filter(Boolean).join(' · ')}).select('receipt_no').single();
+   if(res.error)throw res.error;
+   await refreshRemote();
+   toast('تم تسجيل سند التحصيل رقم '+res.data.receipt_no);
+   c.reset();
+  }catch(err){
+   toast('تعذر تسجيل التحصيل: '+(err.message||err));
+  }finally{
+   delete c.dataset.submitting;
+   if(c.isConnected&&submitBtn){submitBtn.disabled=false;submitBtn.textContent='تسجيل التحصيل';}
+  }
+ };
  const ta=document.getElementById('transferAssignForm');
  if(ta)ta.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('توزيع السيارات يحتاج صلاحية المدير الرئيسي');return;}const x=Object.fromEntries(new FormData(ta));const booking=db.bookings.find(b=>b.dbId===x.bookingId);const vehicle=(db.vehicles||[]).find(v=>v.id===x.vehicleId);const count=Number(x.passengerCount);if(!booking||!vehicle||!Number.isInteger(count)||count<1){toast('راجع الحجز والسيارة وعدد الركاب');return;}if(!Number.isInteger(vehicle.capacity)||vehicle.capacity<1){toast('سعة السيارة غير مسجلة. افتح بيانات الأسطول وحدد السعة قبل التوزيع');return;}const fresh=await sb.from('transfers').select('booking_id,vehicle_id,trip_id,passenger_count,status').eq('trip_id',booking.tripId);if(fresh.error){toast('تعذر مراجعة إشغال السيارات من قاعدة البيانات: '+fresh.error.message);return;}const active=fresh.data.filter(t=>t.status!=='cancelled');const already=active.filter(t=>t.booking_id===booking.dbId&&t.vehicle_id).reduce((n,t)=>n+Number(t.passenger_count||0),0);const remaining=Number(booking.paxTotal||0)-already;if(count>remaining){toast('عدد الركاب أكبر من المتبقي في الحجز: '+remaining);return;}const load=active.filter(t=>t.vehicle_id===vehicle.id).reduce((n,t)=>n+Number(t.passenger_count||0),0);if(load+count>vehicle.capacity){toast('سعة السيارة غير كافية. المتاح '+Math.max(0,vehicle.capacity-load)+' راكب');return;}if(active.some(t=>t.booking_id===booking.dbId&&t.vehicle_id===vehicle.id)){toast('الحجز مسجل بالفعل على نفس السيارة؛ راجع التوزيع الحالي');return;}const submit=ta.querySelector('button[type=submit]');if(submit){submit.disabled=true;submit.textContent='جارٍ الحفظ...';}try{const saved=await sb.from('transfers').insert({trip_id:booking.tripId,booking_id:booking.dbId,vehicle_id:vehicle.id,pickup_hotel_id:booking.hotelId||null,pickup_time:x.pickupTime,direction:x.direction||'round_trip',passenger_count:count,status:'assigned',notes:'توزيع من شاشة الترانسفير'}).select('id').single();if(saved.error)throw saved.error;await refreshRemote();toast('تم توزيع '+count+' راكب من الحجز SC-'+booking.bookingNo+' على '+vehicle.name);}catch(err){toast('تعذر حفظ التوزيع: '+(err.message||err));if(submit){submit.disabled=false;submit.textContent='حفظ توزيع الركاب';}}};
  const vc=document.getElementById('vehicleCreateForm');
