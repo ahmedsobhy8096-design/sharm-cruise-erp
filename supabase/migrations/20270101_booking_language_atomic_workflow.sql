@@ -14,12 +14,17 @@ declare
   b public.bookings;
   v_id uuid;
   v_no text;
+  v_pay_amount numeric := coalesce((p->>'pay_amount')::numeric,0);
+  v_pay_currency text := p->>'pay_currency';
 begin
   if auth.uid() is null then
     raise exception 'يلزم تسجيل الدخول' using errcode='42501';
   end if;
-  if public.current_staff_role() <> 'manager' then
+  if public.current_staff_role() is distinct from 'manager' then
     raise exception 'تسجيل الحجوزات يحتاج اعتماد المدير' using errcode='42501';
+  end if;
+  if p->>'trip_date' is null or p->>'boat_id' is null then
+    raise exception 'تاريخ الرحلة والمركب مطلوبان';
   end if;
   if coalesce((p->>'adults')::integer,0)
      + coalesce((p->>'children')::integer,0)
@@ -28,6 +33,12 @@ begin
   end if;
   if coalesce(p->>'customer_language','en') not in ('ar','en','ru','it') then
     raise exception 'لغة العميل غير مدعومة';
+  end if;
+  if v_pay_amount < 0 then
+    raise exception 'مبلغ التحصيل لا يمكن أن يكون سالباً';
+  end if;
+  if v_pay_amount > 0 and (v_pay_currency is null or v_pay_currency not in ('EGP','EUR','USD','GBP','JOD')) then
+    raise exception 'اختر عملة صحيحة للتحصيل';
   end if;
   perform pg_advisory_xact_lock(hashtextextended((p->>'trip_date')||(p->>'boat_id'),0));
   select id into v_trip
@@ -58,14 +69,13 @@ begin
     v_trip,v_id,b.hotel_id,b.pickup_time,b.adults+b.children+b.infants,
     'round_trip','planned','Auto-created from booking SC-'||v_no
   );
-  if coalesce((p->>'pay_amount')::numeric,0)>0 then
+  if v_pay_amount > 0 then
     insert into payments(office_id,booking_id,amount,currency,received_by,notes)
     values(
-      b.office_id,v_id,(p->>'pay_amount')::numeric,p->>'pay_currency',
+      b.office_id,v_id,v_pay_amount,v_pay_currency,
       auth.uid(),'تحصيل مرتبط بالحجز SC-'||v_no
     );
   end if;
   return v_no;
 end;
 $function$;
-commit;
