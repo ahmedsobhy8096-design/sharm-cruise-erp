@@ -372,16 +372,44 @@ async function previewDispatchRoute(tripId){
  if(bookings.length!==ids.length){toast('بعض الحجوزات لم تعد متاحة؛ حدّث الشاشة');return;}
  const hotelById=new Map((db.hotels||[]).map(h=>[h.id,h]));
  if(bookings.some(b=>{const h=hotelById.get(b.hotel_id);return !h||h.geocode_status!=='verified'||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined;})){toast('لازم تعتمد إحداثيات كل الفنادق المختارة الأول');return;}
- const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0}));
- const sorted=[...bookings].sort((a,b)=>{
-  const pa=Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0),pb=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);
-  return pb-pa||String(a.pickup_time||'').localeCompare(String(b.pickup_time||''));
+ const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0}));
+ const clusters=new Map();
+ bookings.forEach(b=>{
+  const h=hotelById.get(b.hotel_id),pax=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);
+  const c=clusters.get(h.id)||{hotel:h,bookings:[],pax:0};
+  c.bookings.push(b);c.pax+=pax;clusters.set(h.id,c);
  });
- for(const booking of sorted){
-  const count=Number(booking.adults||0)+Number(booking.children||0)+Number(booking.infants||0);
-  const choices=bins.filter(x=>x.pax+count<=Number(x.vehicle.capacity)).sort((a,b)=>(a.pax/Number(a.vehicle.capacity))-(b.pax/Number(b.vehicle.capacity)));
-  if(!choices.length){toast('السعات المختارة لا تكفي كل الركاب. اختار عربيات إضافية أو راجع السعات.');return;}
-  choices[0].bookings.push(booking);choices[0].pax+=count;
+ const distanceKm=(aLat,aLon,bLat,bLon)=>{
+  const rad=x=>x*Math.PI/180,dl=rad(bLat-aLat),dn=rad(bLon-aLon);
+  const z=Math.sin(dl/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dn/2)**2;
+  return 6371*2*Math.atan2(Math.sqrt(z),Math.sqrt(1-z));
+ };
+ const addBookings=(bin,list,hotel)=>{
+  const old=bin.hotelCount;
+  bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);
+  bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);
+  bin.hotelCount=old+1;
+  bin.bookings.push(...list);
+  bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
+ };
+ const orderedClusters=[...clusters.values()].sort((a,b)=>b.pax-a.pax);
+ for(const cluster of orderedClusters){
+  const candidates=bins.filter(x=>x.pax+cluster.pax<=Number(x.vehicle.capacity));
+  if(candidates.length){
+   candidates.sort((a,b)=>{
+    const score=x=>(x.hotelCount?distanceKm(x.lat,x.lon,Number(cluster.hotel.latitude),Number(cluster.hotel.longitude)):0)+(x.pax/Number(x.vehicle.capacity))*4+(x.hotelCount?0:-1000);
+    return score(a)-score(b);
+   });
+   addBookings(candidates[0],cluster.bookings,cluster.hotel);
+  }else{
+   const indiv=[...cluster.bookings].sort((a,b)=>(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))-(Number(a.adults||0)+Number(a.children||0)+Number(a.infants||0)));
+   for(const booking of indiv){
+    const pax=Number(booking.adults||0)+Number(booking.children||0)+Number(booking.infants||0);
+    const options=bins.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.pax/Number(a.vehicle.capacity))-(b.pax/Number(b.vehicle.capacity)));
+    if(!options.length){toast('السعات المختارة لا تكفي كل الركاب. اختار عربيات إضافية أو راجع السعات.');return;}
+    addBookings(options[0],[booking],cluster.hotel);
+   }
+  }
  }
  const used=bins.filter(x=>x.bookings.length);
  if(used.some(x=>new Set(x.bookings.map(b=>b.hotel_id)).size<2)){toast('توزيع إحدى العربيات يحتوي على فندق واحد فقط. لا يمكن حساب طريق فعلي دون نقطة انطلاق/ميناء معتمدة أو محطة ثانية. اختار عربيات أقل أو عدّل الحجوزات.');return;}
