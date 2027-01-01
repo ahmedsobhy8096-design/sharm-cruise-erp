@@ -1,0 +1,32 @@
+# SHARM CRUISE — Geospatial Transfer Dispatch
+
+## Status
+Database foundation is applied in Supabase and versioned in this branch. The dispatcher UI, hotel geocoding review, route-provider integration and scenario tests remain follow-up implementation work. Existing booking/transfer rows were not rewritten.
+
+## Existing data model reused
+- `hotels`: hotel name, area and pickup notes; now has nullable latitude/longitude, geocoding status/source and verification timestamp.
+- `vehicles`: existing fleet records remain user-managed and can be added/activated at any time; optional driver details and notes were added.
+- `transfers`: booking-to-vehicle assignment remains the operational record; route plan and stop-sequence fields were added.
+- `dispatch_route_plans`: stores a versioned route proposal/snapshot per trip, vehicle and leg, including ordered stops, geometry, distance, ETA, passenger/capacity snapshot and warnings.
+
+## Dispatch rules
+1. Only active vehicles are candidates. Never assume a fixed fleet or create vehicle records automatically.
+2. Passenger count on a vehicle must not exceed its current operating capacity. Missing capacity is a blocking review item, not an assumed value.
+3. Cluster pickups by verified road proximity and compatible pickup-time windows, not by area label alone.
+4. Prefer continuous road direction and low backtracking. Detect route reversals/U-turn risk from road-network legs; do not use straight-line distance as an ETA.
+5. Keep each booking's pickup time and passenger mix. Do not merge or alter bookings to make a route fit.
+6. Produce a suggested plan first. A manager/operations user reviews and approves before assignments are treated as final.
+7. Preserve manual edits and record route provider, algorithm version, warnings and the approved route snapshot.
+
+## Mapping and provider plan
+- Map display can use OpenStreetMap tiles and Leaflet for the first no-billing prototype.
+- Road routing can use a replaceable provider adapter. Google Maps Routes API can be enabled later with a server-side API key and budget controls; no Google key, paid service or billing change is created by this migration.
+- Google Earth is useful for visual inspection/KML export, but road-distance and ETA calculations must come from a road-routing engine.
+- Hotel coordinates must be geocoded as candidates and manually verified before they affect automatic dispatch. Name-only matches must never be silently accepted.
+
+## Required next steps
+1. Import the supplied hotel list through a reviewed name/area matching pass; preserve source names and aliases.
+2. Geocode each hotel and review duplicates/ambiguous names; record verified coordinates.
+3. Build dispatch screen with map, active fleet, seats remaining, pickup windows and route warnings.
+4. Implement clustering and route ordering against road-network distances; allow manual vehicle and stop reassignment.
+5. Test capacity edge cases, same-area road separation, time-window conflicts, U-turn/backtracking, missing coordinates and vehicle deactivation.
