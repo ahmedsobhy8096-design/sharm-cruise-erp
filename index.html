@@ -55,7 +55,7 @@ async function loadRemoteData(){
  ]);for(const r of results)if(r.error)throw r.error;
  const [boats,offices,hotels,areas,trips,bookings,transfers,items,moves,cases,messages]=results.map(r=>r.data);
  db.boats=boats.map(b=>({id:b.id,name:b.name,capacity:Number(b.licensed_capacity||0),crew:Number(b.crew_count||0)}));db.offices=offices;db.hotels=hotels;db.areas=areas;db.trips=trips;
- db.bookings=bookings.map(b=>({dbId:b.id,bookingNo:b.booking_no,id:'SC-'+b.booking_no,office:b.offices?.name||'',hotel:b.hotels?.name||'',adult:b.adults,child:b.children,infant:b.infants,paxTotal:b.adults+b.children+b.infants,boat:b.trips?.boats?.name||'',status:b.status==='confirmed'?'مؤكد':b.status==='pending'?'مراجعة':b.status==='cancelled'?'ملغي':b.status,date:b.trips?.trip_date||'',price:Number(b.unit_price||0),currency:b.currency,phone:b.client_phone||'',language:'en',}));
+ db.bookings=bookings.map(b=>({dbId:b.id,bookingNo:b.booking_no,id:'SC-'+b.booking_no,office:b.offices?.name||'',hotel:b.hotels?.name||'',adult:b.adults,child:b.children,infant:b.infants,paxTotal:b.adults+b.children+b.infants,boat:b.trips?.boats?.name||'',status:b.status==='confirmed'?'مؤكد':b.status==='pending'?'مراجعة':b.status==='cancelled'?'ملغي':b.status,date:b.trips?.trip_date||'',price:Number(b.unit_price||0),currency:b.currency,phone:b.client_phone||'',language:'en',pickupTime:b.pickup_time||''}));
  db.transfers=transfers.map(t=>({id:t.id,trip:t.trips?.trip_date||'',company:t.vehicles?.transfer_companies?.name||'',vehicle:t.vehicles?.vehicle_name||'',hotel:t.hotels?.name||'',pax:t.passenger_count,cost:0,kind:t.direction==='outbound'?'ذهاب':t.direction==='return'?'عودة':'ذهاب وعودة',status:t.status}));
  db.inventoryItems=items.map(i=>({id:i.id,code:i.sku,name:i.name,unit:i.unit,minQty:Number(i.min_qty||0)}));
  db.inventoryMoves=moves.map(m=>({id:m.id,itemId:m.item_id,kind:({receipt:'استلام',issue:'صرف',return:'مرتجع',adjustment:'تسوية جرد'})[m.movement_type]||m.movement_type,qty:Number(m.quantity),reference:m.reference||'',party:m.party||'',note:m.notes||'',at:m.created_at}));
@@ -98,7 +98,7 @@ transfers:[], fee:5000};
 let db=JSON.parse(localStorage.getItem('sc_erp_v1')||'null')||seed;
 db.inventoryItems=db.inventoryItems||[]; db.inventoryMoves=db.inventoryMoves||[]; db.nextInventoryItemId=db.nextInventoryItemId||1; db.nextInventoryMoveId=db.nextInventoryMoveId||1;
 db.inboxMessages=db.inboxMessages||[]; db.intakeCases=db.intakeCases||[]; db.nextInboxId=db.nextInboxId||1; db.nextCaseId=db.nextCaseId||1;
-db.bookings.forEach(b=>{b.phone=b.phone||'';b.language=b.language||'en';});
+db.bookings.forEach(b=>{b.phone=b.phone||'';b.language=b.language||'en';b.pickupTime=b.pickupTime||'';});
 const save=()=>localStorage.setItem('sc_erp_v1',JSON.stringify(db));
 const money=n=>(Number(n)||0).toLocaleString('en-US');
 const total=b=>b.paxTotal!==undefined&&b.paxTotal!==null?Number(b.paxTotal):(Number(b.adult||0)+Number(b.child||0)+Number(b.infant||0));
@@ -109,19 +109,20 @@ document.getElementById('nav').addEventListener('click',e=>{let b=e.target.close
 function groupMoney(rows,key,valueKey){return rows.reduce((a,r)=>{const k=r[key]||'EGP';a[k]=(a[k]||0)+Number(r[valueKey]||0);return a;},{});}
 function formatMoneyGroups(groups){const entries=Object.entries(groups);return entries.length?entries.map(([k,v])=>money(v)+' '+k).join(' · '):'0';}
 function metric(label,value,sub){return `<div class="card metric"><div class="label">${label}</div><strong>${value}</strong><small>${sub}</small></div>`}
-function tableBookings(){return db.bookings.map(b=>`<tr><td><b>${b.id}</b></td><td>${b.office}</td><td>${b.hotel}</td><td>${b.adult}/${b.child}/${b.infant}</td><td>${b.boat||'غير محدد'}</td><td><span class="pill ${b.status==='مراجعة'?'warn':''}">${b.status}</span></td><td>${b.date}</td><td><button class="btn light" ${b.phone?'':'disabled'} onclick="openWhatsApp('${b.id}')">فتح واتساب</button></td><td><button class="btn danger" onclick="cancelBooking('${b.dbId||b.id}')">إلغاء الحجز</button></td></tr>`).join('')}
+function tableBookings(){return db.bookings.map(b=>`<tr><td><b>${b.id}</b></td><td>${b.office}</td><td>${b.hotel}</td><td>${b.adult}/${b.child}/${b.infant}</td><td>${b.boat||'غير محدد'}</td><td><span class="pill ${b.status==='مراجعة'?'warn':''}">${b.status}</span></td><td>${b.date}</td><td>${b.pickupTime||'غير محدد'}</td><td><button class="btn light" ${b.phone?'':'disabled'} onclick="openWhatsApp('${b.id}')">فتح واتساب</button></td><td><button class="btn danger" onclick="cancelBooking('${b.dbId||b.id}')">إلغاء الحجز</button></td></tr>`).join('')}
 function render(){
 const app=document.getElementById('app');const titles={home:'لوحة القيادة',bookings:'إدارة الحجوزات',inbox:'صندوق رسائل واتساب',operations:'التشغيل والمراكب',inventory:'إدارة المخازن',transfers:'توزيع الترانسفير',collections:'التحصيلات المالية',expenses:'المصروفات التشغيلية',reports:'التقارير والمؤشرات',settings:'إعدادات النظام'};
 document.getElementById('topTitle').textContent=titles[page];
 if(page==='home'){let pax=db.bookings.reduce((s,b)=>s+total(b),0),revByCurrency=groupMoney(db.collections,'currency','amount'),expByCurrency=groupMoney(db.expenses,'currency','amount');
 app.innerHTML=`<div class="head"><div><h1>مساء الخير، أهلاً بيك</h1><p>ملخص SHARM CRUISE التشغيلي والمالي · ${new Date().toLocaleDateString('ar-EG')}</p></div><button class="btn" onclick="go('bookings')">＋ حجز جديد</button></div>
 <div class="grid">${metric('إجمالي الحجوزات',db.bookings.length,'حجز مسجل')}${metric('إجمالي الركاب',pax,'Adult / Child / Infant')}${metric('التحصيلات المسجلة',formatMoneyGroups(revByCurrency),'حسب العملة دون تحويل')}${metric('المصروفات المسجلة',formatMoneyGroups(expByCurrency),'حسب العملة دون تحويل')}</div>
-<div class="two section"><div class="card"><h3>آخر الحجوزات</h3><div class="tablewrap"><table><thead><tr><th>رقم الحجز</th><th>المكتب</th><th>الفندق</th><th>أعداد A/C/I</th><th>المركب</th><th>الحالة</th><th>التاريخ</th><th>WhatsApp</th><th>إجراء</th></tr></thead><tbody>${tableBookings()}</tbody></table></div></div>
+<div class="two section"><div class="card"><h3>آخر الحجوزات</h3><div class="tablewrap"><table><thead><tr><th>رقم الحجز</th><th>المكتب</th><th>الفندق</th><th>أعداد A/C/I</th><th>المركب</th><th>الحالة</th><th>التاريخ</th><th>Pickup Time</th><th>WhatsApp</th><th>إجراء</th></tr></thead><tbody>${tableBookings()}</tbody></table></div></div>
 <div class="card"><h3>تنبيهات التشغيل</h3><div class="notice">راجع سعة المراكب قبل اعتماد المانيفست النهائي.</div><p class="muted">• رسوم السقالة: ${money(db.fee)} جنيه لكل مركب خرجت في الرحلة.</p><p class="muted">• توقيت إبحار موحد لكل المراكب.</p><p class="muted">• لا يتم اعتماد أي تجاوز للرخصة إلا بعد تسجيل موافقة الجهة المختصة.</p></div></div>
 <div class="footnote">تنبيه: الأرقام المعروضة في أول تشغيل بيانات تجريبية للتوضيح ويمكن حذفها أو استبدالها.</div>`}
 if(page==='bookings'){app.innerHTML=`<div class="head"><div><h1>الحجوزات</h1><p>كل حجز يدخل مرة واحدة ويرتبط بالتشغيل والتحصيل والفاتورة.</p></div></div>
 <div class="card"><h3>إضافة حجز</h3><form id="bookingForm"><div class="formgrid">
 ${field('رقم الحجز','id','SC-'+Date.now().toString().slice(-5))}${field('اسم المكتب','office','')}${field('الفندق','hotel','')}${field('Adult','adult','1','number')}${field('Child','child','0','number')}${field('Infant','infant','0','number')}${field('رقم واتساب بكود الدولة','phone','+20') }
+${field('Pickup Time','pickupTime','19:30','time')}
 <div class="field"><label>لغة رسالة واتساب</label><select name="language"><option value="ar">العربية</option><option value="en" selected>English</option><option value="ru">Русский</option><option value="it">Italiano</option></select></div>
 
 <div class="field"><label>المركب المقترح</label><select name="boat">${db.boats.map(b=>`<option>${b.name}</option>`).join('')}</select></div><div class="field"><label>تاريخ الرحلة</label><input type="date" name="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>سعر الفرد (جنيه)</label><input type="number" name="price" value="850"></div></div><div class="actions"><button class="btn">حفظ الحجز</button></div></form></div>
@@ -176,7 +177,7 @@ function wireRemoteForms(){
    dupQ=x.phone?dupQ.eq('client_phone',x.phone):dupQ.is('client_phone',null);
    const duplicate=await dupQ.maybeSingle();if(duplicate.error)throw duplicate.error;
    if(duplicate.data){toast('الحجز مكرر: نفس البيانات مسجلة بالفعل برقم SC-'+duplicate.data.booking_no);return;}
-   const saved=await sb.from('bookings').insert({trip_id:trip.id,office_id:office.id,hotel_id:hotel.id,client_phone:x.phone||null,adults:Number(x.adult||0),children:Number(x.child||0),infants:Number(x.infant||0),currency:'EGP',unit_price:Number(x.price||0),status:'confirmed'}).select('booking_no').single();
+   const saved=await sb.from('bookings').insert({trip_id:trip.id,office_id:office.id,hotel_id:hotel.id,client_phone:x.phone||null,pickup_time:x.pickupTime||null,adults:Number(x.adult||0),children:Number(x.child||0),infants:Number(x.infant||0),currency:'EGP',unit_price:Number(x.price||0),status:'confirmed'}).select('booking_no').single();
    if(saved.error){if(String(saved.error.message||'').includes('DUPLICATE_BOOKING')){toast('الحجز مكرر: نفس البيانات مسجلة بالفعل.');return;}throw saved.error;}await refreshRemote();toast('تم حفظ الحجز مركزيًا برقم '+saved.data.booking_no);
   }catch(err){toast('تعذر حفظ الحجز: '+(err.message||err));}
  };
@@ -235,11 +236,12 @@ function openWhatsApp(bookingId){
  if(!b){toast('الحجز غير موجود');return}
  const lang=['ar','en','ru','it'].includes(b.language)?b.language:'en';
  const hotel=b.hotel||'';
+ const pickup=b.pickupTime||'';
  const templates={
-  ar:`مرحبًا، نذكّركم برحلة SHARM CRUISE.\nالفندق: ${hotel}\nنتمنى لكم رحلة سعيدة.`,
-  en:`Hello, this is a reminder for your SHARM CRUISE dinner cruise.\nHotel: ${hotel}\nWe look forward to welcoming you.`,
-  ru:`Здравствуйте! Напоминаем о вашей вечерней прогулке SHARM CRUISE.\nОтель: ${hotel}\nХорошей поездки!`,
-  it:`Buongiorno, questo è un promemoria per la vostra cena in crociera SHARM CRUISE.\nHotel: ${hotel}\nVi aspettiamo a bordo!`
+  ar:`مرحبًا، نذكّركم برحلة SHARM CRUISE.\nالفندق: ${hotel}\nموعد الاستقبال: ${pickup}\nنتمنى لكم رحلة سعيدة.`,
+  en:`Hello, this is a reminder for your SHARM CRUISE dinner cruise.\nHotel: ${hotel}\nPickup time: ${pickup}\nWe look forward to welcoming you.`,
+  ru:`Здравствуйте! Напоминаем о вашей вечерней прогулке SHARM CRUISE.\nОтель: ${hotel}\nВремя трансфера: ${pickup}\nХорошей поездки!`,
+  it:`Buongiorno, questo è un promemoria per la vostra cena in crociera SHARM CRUISE.\nHotel: ${hotel}\nOrario di prelievo: ${pickup}\nVi aspettiamo a bordo!`
  };
  const phone=(b.phone||'').replace(/[^0-9]/g,'');
  if(!phone){toast('لا يوجد رقم هاتف صالح للحجز');return}
