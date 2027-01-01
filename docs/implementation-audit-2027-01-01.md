@@ -14,6 +14,7 @@ Audit date: 2027-01-01
 - Added `bookings.customer_language` with a four-language constraint.
 - Updated `create_booking_atomic(jsonb)` with manager authorization, required trip/boat checks, passenger validation, currency validation, and atomic booking + transfer + optional collection creation.
 - Ran a manager-context database smoke test with a temporary 2099 booking and collection inside a rolled-back transaction; the RPC succeeded and the test confirmed zero test trips, bookings, transfers or payments persisted.
+- Ran a non-manager authorization test with a user profile lacking manager role; the RPC rejected the request before any booking writes.
 - Added covering indexes for nine previously unindexed foreign keys, plus the traffic staging matched-booking reference.
 - Registered the four migrations with Supabase migration history; the pickup-time reconciliation is also registered as a separate migration.
 - Rewrote RLS expressions that call `current_staff_role()` to use a scalar subquery, preserving the existing authorization predicate while allowing statement-level evaluation.
