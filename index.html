@@ -233,7 +233,7 @@ if(page==='transfers'){
  '<div class="card"><h3>تحديد / تحديث موقع فندق</h3><form id="hotelGeoForm"><div class="formgrid"><div class="field"><label>الفندق</label><select name="hotelId" required><option value="">اختر الفندق</option>'+hotels.map(h=>'<option value="'+h.id+'">'+escapeHtml(h.name)+'</option>').join('')+'</select></div><div class="field"><label>Latitude</label><input name="latitude" type="number" step="any" min="-90" max="90" required></div><div class="field"><label>Longitude</label><input name="longitude" type="number" step="any" min="-180" max="180" required></div><div class="field"><label>مصدر الموقع / رابط الخريطة</label><input name="source" placeholder="رابط أو Google Maps / OSM"></div><div class="field"><label>ملاحظة للمراجعة</label><input name="mapNotes"></div></div><div class="actions"><button class="btn">حفظ الإحداثيات كمراجَعة</button></div></form><p class="footnote">أدخل إحداثيات مؤكدة للفندق؛ لن يتم تخمينها تلقائيًا.</p></div></div>'+
  '<div class="card section"><h3>الأسطول المسجل · '+vehicles.length+'</h3>'+(vehicles.length?'<div class="tablewrap"><table><tr><th>الشركة</th><th>السيارة</th><th>اللوحة</th><th>السعة</th><th>السائق</th><th>الهاتف</th><th>الحالة</th><th>إجراء</th></tr>'+vehicles.map(v=>'<tr><td>'+escapeHtml(v.companyName||'—')+'</td><td>'+escapeHtml(v.vehicle_name)+'</td><td>'+escapeHtml(v.plate_number||'—')+'</td><td>'+(v.capacity||'غير مسجلة')+'</td><td>'+escapeHtml(v.driver_name||'—')+'</td><td>'+escapeHtml(v.driver_phone||'—')+'</td><td><span class="pill">'+(v.is_active?'نشطة':'متوقفة')+'</span></td><td>'+(currentRole==='manager'?'<button class="btn light" onclick="toggleFleetVehicle(\''+v.id+'\','+(!v.is_active)+')">'+(v.is_active?'إيقاف':'تفعيل')+'</button>':'—')+'</td></tr>').join('')+'</table></div>':'<div class="empty">مفيش عربيات مضافة لحد دلوقتي. أضف العربية وقت ما تحتاجها.</div>')+'</div>'+
  '<div class="card section"><h3>فنادق بحاجة لمراجعة الموقع · '+pending.length+'</h3>'+(pending.length?'<div class="tablewrap"><table><tr><th>الفندق</th><th>المنطقة</th><th>العنوان</th></tr>'+pending.map(h=>'<tr><td>'+escapeHtml(h.name)+'</td><td>'+escapeHtml(h.areas?.name||'غير محددة')+'</td><td>'+escapeHtml(h.address||'—')+'</td></tr>').join('')+'</table></div>':'<div class="empty">كل الفنادق لها إحداثيات مسجلة.</div>')+'</div>'+
- '<div class="card section"><h3>الحجوزات الجاهزة للتوزيع</h3><div class="field"><label>الرحلة</label><select id="dispatchTripSelect"><option value="">اختر الرحلة</option>'+trips.map(t=>'<option value="'+t.id+'">'+escapeHtml(t.trip_date)+' · '+escapeHtml(t.boats?.name||'مركب')+' · '+escapeHtml(t.departure_time||'موعد غير محدد')+'</option>').join('')+'</select></div><div id="dispatchBookings" class="section"><div class="empty">اختر رحلة لعرض الحجوزات.</div></div></div>';
+ '<div class="card section"><h3>الحجوزات الجاهزة للتوزيع</h3><div class="field"><label>الرحلة</label><select id="dispatchTripSelect"><option value="">اختر الرحلة</option>'+trips.map(t=>'<option value="'+t.id+'">'+escapeHtml(t.trip_date)+' · '+escapeHtml(t.boats?.name||'مركب')+' · '+escapeHtml(t.departure_time||'موعد غير محدد')+'</option>').join('')+'</select></div><div id="dispatchBookings" class="section"><div class="empty">اختر رحلة لعرض الحجوزات.</div></div><div id="dispatchRouteResult" class="section"></div></div>';
  initDispatchMap(mapped);
  const ts=document.getElementById('dispatchTripSelect');if(ts)ts.onchange=()=>renderDispatchBookings(ts.value);
 }if(page==='clients'){app.innerHTML=`<div class="head"><div><h1>إدارة العملاء</h1><p>ملف موحد لكل عميل مربوط بالحجوزات ورقم الواتساب.</p></div></div><div class="card"><h3>إضافة عميل</h3><form id="clientForm"><div class="formgrid">${field('اسم العميل','name','')}${field('رقم واتساب بكود الدولة','phone','+20')}${field('البريد الإلكتروني','email','')}${field('ملاحظات','notes','')}</div><div class="actions"><button class="btn">حفظ العميل</button></div></form></div><div class="card section"><h3>سجل العملاء · ${db.clients?.length||0}</h3>${db.clients?.length?`<div class="tablewrap"><table><tr><th>الاسم</th><th>الهاتف</th><th>البريد</th><th>عدد الحجوزات</th></tr>${db.clients.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.phone)}</td><td>${escapeHtml(c.email)}</td><td>${db.bookings.filter(b=>b.clientId===c.id).length}</td></tr>`).join('')}</table></div>`:'<div class="empty">لا يوجد عملاء مسجلون بعد.</div>'}</div>`}
@@ -339,16 +339,53 @@ async function approveCashHandover(id){
 function initDispatchMap(hotels){
  const el=document.getElementById('dispatchMap');if(!el)return;
  if(!window.L){el.innerHTML='<div class="empty">تعذر تحميل مكتبة الخريطة. حدّث الصفحة مع اتصال بالإنترنت.</div>';return;}
- const map=L.map(el,{scrollWheelZoom:false}).setView([27.9158,34.3300],11);
+ const map=L.map(el,{scrollWheelZoom:false}).setView([27.9158,34.3300],11);dispatchMapInstance=map;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
  const pts=[];hotels.forEach(h=>{const lat=Number(h.latitude),lng=Number(h.longitude);if(Number.isFinite(lat)&&Number.isFinite(lng)){L.marker([lat,lng]).addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة'));pts.push([lat,lng]);}});
  if(pts.length)map.fitBounds(pts,{padding:[28,28],maxZoom:14});setTimeout(()=>map.invalidateSize(),180);
 }
+let dispatchMapInstance=null,dispatchRouteLayer=null;
 function renderDispatchBookings(tripId){
- const host=document.getElementById('dispatchBookings');if(!host)return;if(!tripId){host.innerHTML='<div class="empty">اختر رحلة لعرض الحجوزات.</div>';return;}
- const rows=(db.bookings||[]).filter(b=>b.trip_id===tripId&&b.status!=='cancelled').sort((a,b)=>String(a.pickup_time||'').localeCompare(String(b.pickup_time||'')));
- if(!rows.length){host.innerHTML='<div class="empty">لا توجد حجوزات نشطة للرحلة دي.</div>';return;}
- host.innerHTML='<div class="tablewrap"><table><tr><th>الحجز</th><th>الفندق</th><th>الركاب</th><th>موعد البيك أب</th><th>الموقع</th></tr>'+rows.map(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);const ok=h&&h.latitude!==null&&h.longitude!==null;return '<tr><td>SC-'+b.booking_no+'</td><td>'+escapeHtml(h?.name||'غير محدد')+'</td><td>'+(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))+'</td><td>'+(b.pickup_time||'غير محدد')+'</td><td>'+(ok?'<span class="pill">محدد على الخريطة</span>':'<span class="pill warn">محتاج تحديد</span>')+'</td></tr>';}).join('')+'</table></div>';
+ const host=document.getElementById('dispatchBookings');if(!host)return;
+ const result=document.getElementById('dispatchRouteResult');if(result)result.innerHTML='';
+ if(!tripId){host.innerHTML='<div class="empty">اختر رحلة لعرض الحجوزات.</div>';return;}
+ const rows=(db.bookings||[]).filter(b=>b.trip_id===tripId&&b.status==='confirmed').sort((a,b)=>String(a.pickup_time||'').localeCompare(String(b.pickup_time||'')));
+ if(!rows.length){host.innerHTML='<div class="empty">لا توجد حجوزات مؤكدة للرحلة دي.</div>';return;}
+ const active=(db.vehicles||[]).filter(v=>v.is_active);
+ host.innerHTML='<div class="field"><label>العربية المستخدمة في معاينة المسار</label><select id="dispatchVehicle"><option value="">اختر عربية نشطة</option>'+active.map(v=>'<option value="'+v.id+'">'+escapeHtml(v.vehicle_name)+' · سعة '+(v.capacity||'غير مسجلة')+'</option>').join('')+'</select></div>'+
+ '<div class="tablewrap"><table><tr><th>اختيار</th><th>الحجز</th><th>الفندق</th><th>الركاب</th><th>البيك أب</th><th>الموقع</th></tr>'+
+ rows.map(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);const ok=h&&h.latitude!==null&&h.longitude!==null;return '<tr><td><input type="checkbox" class="dispatchBookingChoice" value="'+b.dbId+'" checked></td><td>SC-'+b.booking_no+'</td><td>'+escapeHtml(h?.name||'غير محدد')+'</td><td>'+(Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0))+'</td><td>'+(b.pickup_time||'غير محدد')+'</td><td>'+(ok?'<span class="pill">محدد</span>':'<span class="pill warn">محتاج إحداثيات</span>')+'</td></tr>';}).join('')+'</table></div>'+
+ '<div class="actions"><button class="btn" id="previewDispatchRoute">احسب المسار المقترح على الطرق</button></div>'+
+ '<p class="footnote">المعاينة تستخدم OSRM التجريبي لترتيب المحطات على شبكة الطرق. الزمن تقديري، ولا يتم حفظ أو اعتماد أي توزيع في هذه الخطوة.</p>';
+ const btn=document.getElementById('previewDispatchRoute');if(btn)btn.onclick=()=>previewDispatchRoute(tripId);
+}
+async function previewDispatchRoute(tripId){
+ const result=document.getElementById('dispatchRouteResult');if(!result)return;
+ const ids=[...document.querySelectorAll('.dispatchBookingChoice:checked')].map(x=>x.value);
+ const vehicle=(db.vehicles||[]).find(v=>v.id===document.getElementById('dispatchVehicle')?.value);
+ if(!vehicle){toast('اختار عربية نشطة الأول');return;}
+ if(!Number.isInteger(Number(vehicle.capacity))||Number(vehicle.capacity)<1){toast('سعة العربية غير مسجلة؛ سجل السعة قبل حساب التوزيع');return;}
+ const bookings=(db.bookings||[]).filter(b=>ids.includes(b.dbId));
+ if(!bookings.length){toast('اختار حجز واحد على الأقل');return;}
+ const pax=bookings.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0),0);
+ if(pax>Number(vehicle.capacity)){toast('عدد الركاب أكبر من سعة العربية؛ قسّم الحجوزات على عربيات أخرى');return;}
+ const byHotel=new Map();
+ bookings.forEach(b=>{const h=(db.hotels||[]).find(x=>x.id===b.hotel_id);if(!h||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined)return;const key=h.id;const old=byHotel.get(key)||{hotel:h,bookings:[],pax:0};old.bookings.push(b);old.pax+=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0);byHotel.set(key,old);});
+ if(byHotel.size!==new Set(bookings.map(b=>b.hotel_id)).size){toast('فيه فندق أو أكثر من غير إحداثيات معتمدة؛ راجع مواقع الفنادق الأول');return;}
+ const stops=[...byHotel.values()];
+ if(stops.length<2){toast('لازم محطتين مختلفتين على الأقل لحساب مسار طرق');return;}
+ const coords=stops.map(x=>Number(x.hotel.longitude)+','+Number(x.hotel.latitude)).join(';');
+ result.innerHTML='<div class="notice">جاري حساب ترتيب المحطات والمسار على شبكة الطرق…</div>';
+ try{
+  const url='https://router.project-osrm.org/trip/v1/driving/'+coords+'?source=first&destination=last&roundtrip=false&overview=full&geometries=geojson&steps=false';
+  const response=await fetch(url);if(!response.ok)throw new Error('خدمة الطرق غير متاحة حاليًا');const data=await response.json();
+  if(data.code!=='Ok'||!data.trips?.[0]||!data.waypoints)throw new Error('تعذر إيجاد مسار طرق متصل بين المحطات المختارة');
+  const ordered=data.waypoints.map((w,i)=>({stop:stops[i],waypoint:w})).sort((a,b)=>a.waypoint.waypoint_index-b.waypoint.waypoint_index);
+  const trip=data.trips[0],km=(trip.distance/1000).toFixed(1),mins=Math.round(trip.duration/60);
+  if(dispatchMapInstance&&dispatchRouteLayer){dispatchMapInstance.removeLayer(dispatchRouteLayer);dispatchRouteLayer=null;}
+  if(dispatchMapInstance){dispatchRouteLayer=L.geoJSON(trip.geometry,{style:{color:'#18c6d8',weight:5,opacity:.9}}).addTo(dispatchMapInstance);dispatchMapInstance.fitBounds(dispatchRouteLayer.getBounds(),{padding:[30,30]});}
+  result.innerHTML='<div class="card"><h3>المسار المقترح · غير معتمد</h3><div class="grid"><div class="metric"><div class="label">إجمالي الركاب</div><strong>'+pax+'/'+vehicle.capacity+'</strong></div><div class="metric"><div class="label">مسافة الطرق</div><strong>'+km+' كم</strong></div><div class="metric"><div class="label">زمن القيادة التقديري</div><strong>'+mins+' دقيقة</strong></div></div><h4>ترتيب المحطات المقترح</h4><ol>'+ordered.map((x,i)=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol><div class="notice">دي معاينة أولية من OSRM العام، وليست توزيعًا محفوظًا أو معتمدًا. راجع اتجاه الرحلة ومواعيد الاستقبال قبل اعتمادها.</div></div>';
+ }catch(err){result.innerHTML='<div class="notice">'+escapeHtml(err.message||String(err))+'</div>';}
 }
 async function toggleFleetVehicle(id,active){
  if(currentRole!=='manager'){toast('تغيير حالة السيارة للمدير فقط');return;}
