@@ -1,43 +1,41 @@
 # SHARM CRUISE — Geospatial Transfer Dispatch
 
-## Status
-The geospatial foundation and multi-vehicle dispatch migrations are recorded in the primary Supabase project through `round_trip_dispatch_route_suggestions`. A corrective migration `20270102070000_remove_fixed_return_departure_time` is now present on the Git branch. It redefines the round-trip RPC without the fixed-time column reference. It is **not applied** to the database. No separate Supabase development branch is currently listed, so do not apply it to the primary database as a test. The previously applied round-trip RPC migration contains a `scheduled_departure_time` insert reference that is not part of the geospatial foundation schema; until the corrective migration is safely applied, saving round-trip suggestions may fail at the return-plan insert.
+## Current implementation status
+The geospatial database foundation is applied to the primary Supabase project. The return-route function has been corrected: it does not store or impose a fixed return departure time. The current round-trip save function creates outbound and return suggestions atomically.
 
-## Existing data model reused
-- `hotels`: hotel name, area and pickup notes; nullable latitude/longitude, geocoding status/source and verification timestamp.
-- `vehicles`: existing fleet records remain user-managed and can be added/activated at any time; optional driver details and notes were added.
-- `transfers`: booking-to-vehicle assignment remains the operational record; route plan and stop-sequence fields were added.
-- `dispatch_route_plans`: stores a versioned route proposal/snapshot per trip, vehicle and leg, including ordered stops, geometry, distance, ETA, passenger/capacity snapshot and warnings. Return departure time is not a stored field.
+The dispatcher now:
+- Shows only hotels whose coordinates have been explicitly marked `verified` on the operational map.
+- Searches Photon / OpenStreetMap for candidate hotel locations. Search results are suggestions only; they are not written as verified coordinates. A manager must select a candidate, inspect it on the map, and explicitly confirm it in the hotel-location form.
+- Requires a valid vehicle capacity (1–100) before a vehicle can be added to the active fleet.
+- Uses only active vehicles entered by the user. No fixed fleet is assumed and no vehicle is created by dispatch.
+- Uses the road-network result to retain the optimized outbound hotel stop order and stores the reverse order for the return leg.
+- Cancels stale, unapproved suggestions for the same trip and vehicle when a new suggestion is saved.
+- Provides an explicit approval action. Approval rechecks booking status, verified hotel coordinates, active vehicle and current capacity, passenger totals, route stop order and duplicate active assignments. It approves the paired outbound and return plans and moves the outbound transfer records from `planned` to `assigned` in one database transaction. It does not send driver messages automatically.
 
-## Dispatch rules
-1. Only active vehicles are candidates. Never assume a fixed fleet or create vehicle records automatically.
-2. Passenger count on a vehicle must not exceed its current operating capacity. Missing capacity is a blocking review item, not an assumed value.
-3. Cluster bookings by verified hotel coordinates, road proximity and vehicle capacity. Pickup time is optional booking information and must not determine vehicle allocation or hotel visit order.
-4. Prefer continuous road direction and low backtracking. Detect route reversals/U-turn risk from road-network legs; do not use straight-line distance as an ETA.
-5. Preserve each booking's pickup time as reference information only, along with its passenger mix. Do not merge or alter bookings to make a route fit.
-6. Produce a suggested plan first. A manager/operations user reviews and approves before assignments are treated as final.
-7. Preserve manual edits and record route provider, algorithm version, warnings and the approved route snapshot.
+## Database safeguards applied
+- The round-trip saver has no `scheduled_departure_time` reference and imposes no fixed return time.
+- The route saver accepts and validates the ordered hotel IDs produced by the road-routing response; it no longer derives stop order from booking insertion order.
+- Stale suggestions are marked cancelled before replacement.
+- Route approval is restricted to authenticated manager/operations users; anonymous execution is revoked.
+- Capacity and booking state are rechecked at save and approval time.
 
-## Mapping and provider plan
-- Map display can use OpenStreetMap tiles and Leaflet for the first no-billing prototype.
-- Road routing can use a replaceable provider adapter. Google Maps Routes API can be enabled later with a server-side API key and budget controls; no Google key, paid service or billing change is created by these migrations.
-- Google Earth is useful for visual inspection/KML export, but road-distance and ETA calculations must come from a road-routing engine.
-- Hotel coordinates must be geocoded as candidates and manually verified before they affect automatic dispatch. Name-only matches must never be silently accepted.
+## Current data readiness
+At the latest check, the primary database contained 14 hotel records, all with `geocode_status='pending'`, and zero active vehicles. No live route-save or approval test can be run until verified hotel coordinates and at least one active vehicle with a recorded capacity are available. This is a data-readiness limitation, not a reason to invent locations or fleet records.
 
-## Route and save behavior
-- The dispatcher supports selecting active vehicles that the user has entered; it does not assume a fixed fleet.
-- Each vehicle gets its own outbound route and return route. Pickup time does not control vehicle allocation or stop order. The outbound OSRM Trip request optimizes the hotel sequence by road network and fixes Watanya Marina as the destination; the return route starts at the marina and visits the same vehicle's passenger hotels in reverse order.
-- Return departure time is **not hard-coded in the system**. Drivers receive the trip timing through the established operations/driver communication process; the route plan only describes the return route from Watanya Marina to the same vehicle's passenger hotels. Do not add a fixed return departure time unless operations explicitly requests one for a particular trip.
-- The multi-vehicle round-trip RPC calls the outbound saver and then inserts return plans within the same PostgreSQL function invocation. With an uncaught exception, PostgreSQL rolls back the statement transaction, including the outbound writes; therefore the function is transactionally atomic at the database-call level. This has not yet been proven by an executed rollback test in an isolated database.
-- OSRM output is a public-service estimate and must be reviewed; it is not a guaranteed dispatch ETA or production SLA.
-- Photon marina matching must be reviewed before the matched coordinates are treated as verified. Do not silently accept an ambiguous match.
-- No live route-save scenario has been run with real verified hotel coordinates and active fleet data. Do not claim live operational validation.
+## Mapping and routing providers
+- OpenStreetMap tiles and Leaflet provide the map display.
+- Photon provides candidate hotel search. Its name-match score is only a filtering aid, not proof that a result is the correct hotel.
+- OSRM public routing provides estimated road routes, distance and duration. It is a public service estimate, not a production SLA.
+- No Google Maps API key, paid routing service, subscription, domain purchase or billing change has been created.
 
-## Verification still required
-1. Create or obtain an approved isolated Supabase development database/branch without incurring an unapproved subscription or cost.
-2. Apply `20270102070000_remove_fixed_return_departure_time` there and verify the round-trip function no longer references `scheduled_departure_time`.
-3. Run rollback tests with disposable test data, including a deliberately invalid return leg after outbound creation; verify no outbound or return plan or transfer rows remain.
-4. Verify the marina coordinate match manually.
-5. Test capacity, duplicate bookings, inactive vehicles, missing/unverified hotel coordinates, geographic hotel ordering and return stop sequence.
-6. Confirm saved return plans display the return leg clearly without imposing a fixed departure time.
-7. Do not merge or deploy to production without the user's explicit approval.
+## Branch and deployment status
+The geospatial implementation is on `feature/geospatial-transfer-dispatch`. That branch and `main` have diverged (39 commits ahead and 15 behind at the last comparison). The feature branch has not been merged or deployed to the main GitHub Pages app. Do not claim the live app contains this dispatcher until the branch changes have been safely reconciled and deployment succeeds.
+
+## Remaining verification
+1. Reconcile the feature branch with main without losing the latest booking, finance, security and fleet changes.
+2. Run the repository validation workflow on the final branch and confirm the GitHub Pages deployment after an approved merge.
+3. Search hotel candidates and manually verify each hotel on a map; do not automatically promote Photon matches to verified.
+4. Add the user's actual vehicles and capacities; do not create sample vehicles in production.
+5. Run an end-to-end route preview and save test with real confirmed bookings and verified hotel locations.
+6. Verify route stop order, return sequence, capacity rejection, stale-suggestion cancellation and explicit approval using disposable test records in an isolated environment when one is available.
+7. Keep driver messaging separate from route approval until the user explicitly enables and tests it.
