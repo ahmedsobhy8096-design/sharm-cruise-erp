@@ -10,7 +10,7 @@ It does not create bookings. Each new message becomes a review case automaticall
 
 Set these secrets only after the owner has created and approved a free provider sandbox:
 
-- `WHAPI_WEBHOOK_TOKEN`: a long random value configured as the webhook Authorization header in Whapi.
+- `WHAPI_WEBHOOK_TOKEN`: a long random value stored as a Supabase Edge Function secret. Whapi's webhook URL can pass it as the `key` query parameter (or as `Authorization` / `X-Webhook-Token` if the provider configuration supports custom headers).
 - `WHATSAPP_GROUP_ID`: the exact group chat ID for **Reservation Sharm Cruise Reservation** (usually ends in `@g.us`).
 - Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions.
 
@@ -21,7 +21,7 @@ The function rejects requests without the configured token, ignores messages fro
 1. Create a Whapi.Cloud free sandbox account and connect the WhatsApp number using Linked Devices / QR.
 2. Do not upgrade or enter paid billing details.
 3. Keep the connected number as a member of the target group.
-4. Configure an HTTPS webhook pointing to the deployed Edge Function URL, with the Authorization header set to the same `WHAPI_WEBHOOK_TOKEN`.
+4. Configure an HTTPS webhook pointing to the deployed Edge Function URL, with `?key=YOUR_RANDOM_TOKEN` appended to the URL, using the exact same value stored in `WHAPI_WEBHOOK_TOKEN`. Treat this URL as a password and do not share it publicly.
 5. Subscribe to incoming `messages.post` events only.
 6. Send a harmless test message in the target group and confirm it appears once in WhatsApp Inbox.
 7. Confirm messages from other chats and messages sent by the connected number are ignored.
