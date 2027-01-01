@@ -55,6 +55,11 @@ jobs:
           assert "v_existing_assigned_pax" in round_trip
           assert "direction in ('outbound','round_trip')" in round_trip
           assert "complimentary_count" in return_capacity
+          assert "function pickupMinutes(value)" in html
+          assert "const timingConflicts=[]" in html
+          assert "outboundRoute.legs" in html
+          assert "dispatchPreview.hasTimingConflicts" in html
+          assert "الحفظ متوقف" in html
           assert "direction='return'" in return_capacity
           print("Dispatch data, stop-order, return assignments, complimentary capacity, approval and no-fixed-return-time checks passed")
           PY
