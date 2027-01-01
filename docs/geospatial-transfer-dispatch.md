@@ -32,11 +32,11 @@ At the latest check, the primary database contained 14 hotel records, all with `
 - No Google Maps API key, paid routing service, subscription, domain purchase or billing change has been created.
 
 ## Branch and deployment status
-The geospatial implementation has been ported to `feature/geospatial-transfer-dispatch-integrated`, created directly from the current `main` head. It is 14 commits ahead and 0 behind at the latest comparison. Draft PR #6 is open for review; it has not been merged or deployed to the main GitHub Pages app. The earlier diverged draft PR #5 was closed without merging. Do not claim the live app contains this dispatcher until PR #6 is reviewed, merged, and deployment succeeds.
+The geospatial implementation has been ported to `feature/geospatial-transfer-dispatch-integrated`, created directly from the current `main` head. It is 28 commits ahead and 0 behind at the latest comparison, and GitHub reports the draft PR as mergeable. Draft PR #6 is open for review; it has not been merged or deployed to the main GitHub Pages app. The earlier diverged draft PR #5 was closed without merging. Do not claim the live app contains this dispatcher until PR #6 is reviewed, merged, and deployment succeeds.
 
 ## Remaining verification
 1. Reconcile the feature branch with main without losing the latest booking, finance, security and fleet changes.
-2. Run the repository validation workflow on the final branch and confirm the GitHub Pages deployment after an approved merge.
+2. Re-run the repository validation workflow after the latest candidate-map link correction. The first run caught a JavaScript quoting error in that link; the source was corrected, but a successful rerun has not yet been observed. Confirm validation before any merge.
 3. Search hotel candidates and manually verify each hotel on a map; do not automatically promote Photon matches to verified.
 4. Add the user's actual vehicles and capacities; do not create sample vehicles in production.
 5. Run an end-to-end route preview and save test with real confirmed bookings and verified hotel locations.
