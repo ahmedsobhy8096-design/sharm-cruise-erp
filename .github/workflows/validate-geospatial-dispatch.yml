@@ -118,5 +118,11 @@ jobs:
           assert "approvePaymentReversal" in html
           assert "editPayment(" not in html
           assert "طلبات رد التحصيل بانتظار اعتمادك" in html
+          assert "cash_daily_reconciliation" in html
+          assert "مطابقة التحصيلات والتسليم اليومي" in html
+          reconciliation = Path("supabase/migrations/20270102032000_add_daily_cash_reconciliation_view.sql").read_text(encoding="utf-8")
+          assert "security_invoker = true" in reconciliation
+          assert "cash_not_yet_confirmed_handed_over" in reconciliation
+          assert "timezone('Africa/Cairo'" in reconciliation
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
