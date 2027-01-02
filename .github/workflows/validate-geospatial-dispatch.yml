@@ -125,6 +125,11 @@ jobs:
           assert "cash_not_yet_confirmed_handed_over" in reconciliation
           assert "expenses_total" in reconciliation
           assert "expense_count" in reconciliation
+          assert "cash_expenses" in reconciliation
+          assert "unclassified_expenses" in reconciliation
+          assert "cash_after_recorded_cash_expenses" in reconciliation
+          assert "payment_method" in reconciliation
+          assert "paymentMethod" in html
           assert "مصروفات اليوم" in html
           assert "timezone('Africa/Cairo'" in reconciliation
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
