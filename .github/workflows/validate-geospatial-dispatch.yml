@@ -225,6 +225,15 @@ jobs:
           assert "receptionForm.elements.receptionId.value" in reception_map
           assert "اختيار يدوي من الخريطة" in reception_map
           assert "نقطة استقبال معتمدة" in reception_map
+          route_preview = html.split("async function previewDispatchRoute(tripId){", 1)[1].split("async function saveSuggestedDispatchRoute(){", 1)[0]
+          assert "locationForBooking" in route_preview
+          assert "receptionById.get(b.reception_id)" in route_preview
+          assert "r.geocode_status!=='verified'" in route_preview
+          assert "outboundReceptionIds" in route_preview
+          assert "returnReceptionIds" in route_preview
+          save_guard = html.split("async function saveSuggestedDispatchRoute(){", 1)[1].split("async function approveDispatchRoutePlan", 1)[0]
+          assert "الحفظ والاعتماد متوقفان لحين ترقية دوال قاعدة البيانات" in save_guard
+
 
           print("Reception stop identity schema and transfer-to-booking reception consistency checks passed")
           print("Boat priority allocation, external handoff approval, RLS, and complimentary capacity checks passed")
