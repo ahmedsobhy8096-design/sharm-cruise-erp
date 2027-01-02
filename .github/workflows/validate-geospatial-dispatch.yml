@@ -228,7 +228,7 @@ jobs:
           assert "function selectReceptionForGeo(id)" in html
           assert "مراجعة النقطة" in html
           assert "r.geocode_source||'—'" in html
-          assert ".filter(r=>r.is_active).map(r=>'<option value='" in html
+          assert ".filter(r=>r.is_active).map(r=>'<option value=\"'" in html
 
           route_preview = html.split("async function previewDispatchRoute(tripId){", 1)[1].split("async function saveSuggestedDispatchRoute(){", 1)[0]
           assert "locationForBooking" in route_preview
