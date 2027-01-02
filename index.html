@@ -343,7 +343,7 @@ function printInvoice(id){
  if(!row){toast('الفاتورة غير موجودة؛ حدّث البيانات وحاول مرة أخرى');return;}
  const items=(db.invoiceItems||[]).filter(x=>x.invoice_id===id);
  if(!items.length){toast('تفاصيل بنود الفاتورة غير متاحة للطباعة');return;}
- const w=window.open('','_blank','noopener,noreferrer');
+ const w=window.open('','_blank');
  if(!w){toast('اسمح بفتح نافذة الطباعة لهذا الموقع ثم حاول مرة أخرى');return;}
  const fmt=v=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const status=Number(row.balance||0)<=0?'مدفوعة':Number(row.paid||0)>0?'مدفوعة جزئياً':'مفتوحة';
