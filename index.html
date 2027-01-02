@@ -463,7 +463,7 @@ function pickupMinutes(value){
  if(bookings.length!==ids.length){toast('بعض الحجوزات لم تعد متاحة؛ حدّث الشاشة');return;}
  const hotelById=new Map((db.hotels||[]).map(h=>[h.id,h]));
  if(bookings.some(b=>{const h=hotelById.get(b.hotel_id);return !h||h.geocode_status!=='verified'||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined;})){toast('لازم تعتمد إحداثيات كل الفنادق المختارة الأول');return;}
- const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0,hotelIds:new Set()}));
+ const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0,hotelIds:new Set(),lastHotel:null,lastPickup:null}));
  const clusters=new Map();
  bookings.forEach(b=>{
   const h=hotelById.get(b.hotel_id),pax=Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0);
@@ -478,7 +478,7 @@ function pickupMinutes(value){
   if(!bin.hotelIds.has(hotel.id)){
    const old=bin.hotelCount;bin.lat=(bin.lat*old+Number(hotel.latitude))/(old+1);bin.lon=(bin.lon*old+Number(hotel.longitude))/(old+1);bin.hotelCount++;bin.hotelIds.add(hotel.id);
   }
-  bin.bookings.push(...list);bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0),0);
+  bin.bookings.push(...list);bin.pax+=list.reduce((n,b)=>n+Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0),0);bin.lastHotel=hotel;bin.lastPickup=Math.max(bin.lastPickup??-1,...list.map(b=>pickupMinutes(b.pickup_time)).filter(x=>x!==null));
  };
  for(const cluster of [...clusters.values()].sort((a,b)=>earliestPickup(a)-earliestPickup(b)||b.pax-a.pax||String(a.hotel.name).localeCompare(String(b.hotel.name),'ar'))){
   const candidates=bins.filter(x=>x.pax+cluster.pax<=Number(x.vehicle.capacity));
@@ -486,7 +486,7 @@ function pickupMinutes(value){
    const occupied=candidates.filter(x=>x.hotelCount>0);
    const pool=occupied.length?occupied:candidates;
    pool.sort((a,b)=>{
-    const score=x=>(x.hotelCount?distanceKm(x.lat,x.lon,Number(cluster.hotel.latitude),Number(cluster.hotel.longitude)):0)+(x.pax/Number(x.vehicle.capacity))*4;
+    const score=x=>{const km=x.hotelCount?distanceKm(Number(x.lastHotel?.latitude??x.lat),Number(x.lastHotel?.longitude??x.lon),Number(cluster.hotel.latitude),Number(cluster.hotel.longitude)):0;const gap=x.lastPickup===null?Infinity:earliestPickup(cluster)-x.lastPickup;const estimatedRoadMinutes=km*1.5/25*60+5;const timePenalty=gap<estimatedRoadMinutes?1000+(estimatedRoadMinutes-gap)*10:0;return km+(x.pax/Number(x.vehicle.capacity))*4+timePenalty;};
     return score(a)-score(b);
    });
    addBookings(pool[0],cluster.bookings,cluster.hotel);
@@ -555,7 +555,7 @@ function pickupMinutes(value){
   }))};
   result.innerHTML='<div class="card"><h3>خطوط الترانسفير · وطنية مارينا</h3><div class="notice">نقطة التجمع المقترحة: '+escapeHtml(marina.label||'Watanya Marina, Sharm El Sheikh')+' · '+marina.latitude.toFixed(6)+', '+marina.longitude.toFixed(6)+' · <a href="https://www.openstreetmap.org/?mlat='+marina.latitude+'&mlon='+marina.longitude+'#map=17/'+marina.latitude+'/'+marina.longitude+'" target="_blank" rel="noopener">راجع موقع المارينا على الخريطة</a> · الخط المتصل: فنادق ← المارينا · الخط المتقطع: المارينا ← الفنادق. راجع النقطة قبل الحفظ.</div>'+
   routePlans.map(p=>'<div class="section"><h4>'+escapeHtml(p.vehicleName)+' · '+p.pax+'/'+p.capacity+' راكب</h4><div class="grid"><div class="metric"><div class="label">ذهاب التجميع إلى المارينا</div><strong>'+(p.distance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.duration/60)+' دقيقة تقديريًا</small></div><div class="metric"><div class="label">عودة الركاب للفنادق</div><strong>'+(p.returnDistance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.returnDuration/60)+' دقيقة تقديريًا</small></div></div><h4>ترتيب التجميع · الفنادق إلى المارينا</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب · بيك أب '+formatPickup(earliestPickup(x.stop))+(latestPickup(x.stop)>earliestPickup(x.stop)?' – '+formatPickup(latestPickup(x.stop)):'')+'</li>').join('')+'<li><strong>وطنية مارينا · تسليم الركاب للمركب</strong></li></ol><h4>العودة بعد انتهاء الرحلة · من وطنية مارينا إلى فنادق نفس ركاب السيارة</h4><ol><li><strong>وطنية مارينا · بداية خط العودة</strong></li>'+p.returnStops.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol></div>').join('')+
-  '<div class="notice">الزمن تقديري من OSRM العام. توزيع الركاب يبدأ بالفنادق ذات مواعيد البيك أب الأسبق، ثم يوازن القرب الجغرافي ونسبة إشغال كل عربية مع الحفاظ على السعة؛ وعند تعادل الوقت يُفضّل تجميع الركاب الأكبر أولًا. ترتيب المرور زمني أولًا ثم يحسب OSRM الطريق بهذا الترتيب دون إعادة ترتيب الفنادق. العودة تبدأ من المارينا إلى فنادق نفس ركاب السيارة بترتيب عكسي مقترح قابل للمراجعة.</div></div>'+
+  '<div class="notice">الزمن تقديري من OSRM العام. توزيع الركاب يبدأ بالفنادق ذات مواعيد البيك أب الأسبق، ثم يوازن القرب الجغرافي ونسبة إشغال كل عربية؛ ويضيف تقديرًا احتياطيًا لزمن الطريق بين محطتين لتفادي حشر مواعيد متقاربة في نفس العربية، مع الحفاظ على السعة. وعند تعادل الوقت يُفضّل تجميع الركاب الأكبر أولًا. ترتيب المرور زمني أولًا ثم يحسب OSRM الطريق بهذا الترتيب دون إعادة ترتيب الفنادق. العودة تبدأ من المارينا إلى فنادق نفس ركاب السيارة بترتيب عكسي مقترح قابل للمراجعة.</div></div>'+
   (timingConflicts.length?'<div class="notice"><strong>تعارض في مواعيد البيك أب — الحفظ متوقف</strong><ul>'+timingConflicts.map(c=>'<li>'+escapeHtml(c.vehicleName)+': من '+escapeHtml(c.from)+' إلى '+escapeHtml(c.to)+' — المتاح '+c.available+' دقيقة، والطريق التقديري يحتاج '+c.required+' دقيقة على الأقل.</li>').join('')+'</ul>عدّل المواعيد أو توزيع العربيات ثم أعد الحساب. الفحص لا يشمل وقت انتظار الركاب أو الزحام الفعلي.</div>':'<div class="notice">فحص زمن الطريق بين المحطات لم يرصد تعارضًا حسب تقدير OSRM الحالي. ده لا يضمن عدم وجود زحام أو تأخير ميداني.</div>')+
   '<div class="actions"><button class="btn" id="saveSuggestedRoute" '+(timingConflicts.length?'disabled':'')+'>حفظ الذهاب والعودة لكل العربيات معًا</button></div><p class="footnote">الحفظ ينشئ مقترحات الذهاب والعودة؛ لا يتم إرسال تعليمات للسائق.</p>';
   document.getElementById('saveSuggestedRoute').onclick=saveSuggestedDispatchRoute;
