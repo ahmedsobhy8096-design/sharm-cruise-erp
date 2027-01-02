@@ -253,7 +253,12 @@ jobs:
           assert "الحجز موجود بالفعل في مقترح توزيع معلق" in pending_guard
           assert "p.status='suggested'" in pending_guard
           assert "p.algorithm_version='osrm-reception-mixed-v1'" in pending_guard
-          assert "cancelReceptionDispatchRoutePlan" in html
+          assert "cancelReceptionDispatchRoutePlan" in html\n          assert "function editFleetVehicle(id)" in html
+          assert "للسيارة مقترح توزيع معلق" in html
+          assert "لا يمكن إيقاف السيارة ولديها تكليفات بدأت أو تم إسنادها" in html
+          assert "vehicleId:t.vehicle_id||''" in html
+          assert "تعديل البيانات" in html
+
           assert "إلغاء المقترح" in html
 
           reception_rpc = Path("supabase/migrations/20270102090000_add_reception_aware_round_trip_dispatch_rpcs.sql").read_text(encoding="utf-8")
