@@ -265,6 +265,13 @@ jobs:
           assert "لا يمكن إيقاف السيارة ولديها تكليفات بدأت أو تم إسنادها" in html
           assert "vehicleId:t.vehicle_id||''" in html
           assert "تعديل البيانات" in html
+          reception_integrity = Path("supabase/migrations/20270102113000_protect_hotel_reception_integrity.sql").read_text(encoding="utf-8")
+          assert "validate_hotel_reception_integrity" in reception_integrity
+          assert "new.geocode_status='verified'" in reception_integrity
+          assert "new.geocode_source" in reception_integrity
+          assert "لا يمكن نقل نقطة استقبال مرتبطة بحجوزات أو ترانسفيرات سابقة" in reception_integrity
+          assert "prevent_removing_reception_group_member" in reception_integrity
+
 
           assert "إلغاء المقترح" in html
 
