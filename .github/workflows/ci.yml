@@ -2,13 +2,9 @@ name: SHARM CRUISE quality checks
 
 on:
   push:
-    branches:
-      - main
-      - "chore/**"
-      - "fix/**"
+    branches: [main, "integration/**", "fix/**"]
   pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -23,17 +19,12 @@ jobs:
     name: Syntax and regression tests
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - name: Check inline JavaScript syntax
-        run: npm run check:syntax
-      - name: Run regression tests
-        run: npm test
+      - name: Check inline JavaScript syntax and regression tests
+        run: npm run verify
