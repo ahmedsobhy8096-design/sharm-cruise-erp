@@ -195,8 +195,14 @@ jobs:
           assert "external_boat_handoffs" in html
           assert "printExternalHandoffSituation" in html
           external_print = html.split("function printExternalHandoffSituation(id){", 1)[1].split("async function rejectIntakeCase", 1)[0]
-          assert "c.hotel" in external_print and "c.phone" in external_print
+          assert "data.hotel" in external_print and "data.phone" in external_print
           assert "c.office" not in external_print and "office_name" not in external_print and "rawSummary" not in external_print
+          assert "renderExternalBookingHandoffs" in html
+          assert "requestExternalBookingHandoff" in html
+          assert "booking_id:bookingId" in html
+          assert "h.booking_id" in external_print or "h.booking_id" in html
+          assert "const b=h.booking_id?(db.bookings||[]).find" in html
+          assert "تسليم حجز مسجل لشركة خارجية" in html
           assert "طباعة Situation خارجية (بدون اسم المكتب)" in html
           external_whatsapp = html.split("function openExternalBoatWhatsApp(id){", 1)[1].split("function printExternalHandoffSituation(id){", 1)[0]
           assert "whatsapp_phone" in html and "saveExternalCompanyWhatsApp" in html
