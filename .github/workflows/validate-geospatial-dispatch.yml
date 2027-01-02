@@ -198,6 +198,10 @@ jobs:
           assert "c.hotel" in external_print and "c.phone" in external_print
           assert "c.office" not in external_print and "office_name" not in external_print and "rawSummary" not in external_print
           assert "طباعة Situation خارجية (بدون اسم المكتب)" in html
+          external_whatsapp = html.split("function openExternalBoatWhatsApp(id){", 1)[1].split("function printExternalHandoffSituation(id){", 1)[0]
+          assert "whatsapp_phone" in html and "saveExternalCompanyWhatsApp" in html
+          assert "https://wa.me/" in external_whatsapp and "encodeURIComponent" in external_whatsapp
+          assert "c.office" not in external_whatsapp and "office_name" not in external_whatsapp
           assert "order('dispatch_priority',{ascending:true,nullsFirst:false})" in html
           assert "requestedPax" in html and "used+requestedPax<=candidate.capacity" in html
           assert "تلقائي حسب الأولوية والسعة المتبقية" in html
