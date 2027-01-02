@@ -69,6 +69,66 @@ html{background:#071729}body{min-height:100vh;color:#eaf7ff;background:radial-gr
 @media(max-width:950px){.side{width:220px}.content{padding:20px}.crystal-hero{min-height:320px;padding:24px}.hero-yacht{min-height:250px}}
 @media(max-width:650px){.side{width:100%;padding:12px 12px 8px;background:linear-gradient(105deg,#061b31f5,#0c3d56f0 60%,#242653f5);border:0;border-bottom:1px solid #7ee9f333;box-shadow:0 13px 32px #020b1c66}.brand{font-size:19px}.nav{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;overflow-x:auto;overflow-y:hidden;padding:2px 0 7px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.nav::-webkit-scrollbar{display:none}.nav button{flex:0 0 auto;justify-content:flex-start;width:auto;min-width:max-content;min-height:40px;white-space:nowrap;padding:7px 11px;font-size:11px}.nav button span{width:24px;height:24px;flex-basis:24px}.top{height:64px;padding:0 13px}.top b{font-size:14px}.top .sub{font-size:10px}.user{font-size:10px;padding:7px 9px;max-width:35vw}.content{padding:14px 12px 28px}.head{align-items:flex-start}.head h1{font-size:20px}.head p{font-size:11px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{padding:13px;min-height:112px}.metric strong{font-size:23px}.metric .label{font-size:11px}.crystal-hero{grid-template-columns:1fr;gap:0;min-height:0;padding:21px 18px 14px;border-radius:24px;margin-bottom:12px}.hero-copy h2{font-size:26px;margin:9px 0}.hero-copy p{font-size:12px;line-height:1.9;margin:8px 0 12px}.hero-status{font-size:10px;padding:8px 12px}.hero-yacht{min-height:195px;margin-top:2px}.hero-yacht svg{width:min(110%,430px);max-width:none}.hero-yacht .orbit{height:55px;bottom:1px}.hero-yacht .glow{height:70px;bottom:7px}.two{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr 1fr}.card{padding:15px;border-radius:16px}}
 @media(max-width:390px){.nav button{font-size:10px;padding:6px}.nav button span{width:22px;height:22px;flex-basis:22px}.hero-copy h2{font-size:23px}.hero-yacht{min-height:170px}.grid{gap:7px}}
+
+/* SHARM CRUISE — clean executive interface refresh */
+:root{--navy:#142d3b;--blue:#176b78;--teal:#2a9d8f;--gold:#c39a55;--bg:#f3f5f4;--paper:#ffffff;--ink:#203641;--muted:#71818a;--line:#e2e8e6;--red:#bd5960;--green:#27836e}
+html,body{background:#f3f5f4!important;color:#203641!important;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+body{background:#f3f5f4!important}
+.shell{background:#f3f5f4}
+.side{width:248px;background:#142d3b!important;box-shadow:none;border:0;padding:25px 16px}
+.side:before{display:none}
+.brand{font-size:21px;letter-spacing:.5px;text-shadow:none;color:#fff}
+.brand small{color:#a9c2c5;letter-spacing:1.5px}
+.side hr{border-color:#ffffff1c}
+.nav{display:grid;gap:5px}
+.nav button{background:transparent;border:1px solid transparent;border-radius:9px;color:#d4e0e2;padding:11px 12px;box-shadow:none;backdrop-filter:none;transform:none}
+.nav button span{background:#244a58;color:#bfe8e0;border-radius:8px;box-shadow:none}
+.nav button:hover,.nav button.active{background:#234653;border-color:#315a65;color:#fff;box-shadow:none;transform:none}
+.sidefoot{color:#a9c2c5}
+.main{background:#f3f5f4}
+.top{height:70px;background:#fff;border-bottom:1px solid #e2e8e6;box-shadow:0 2px 8px #173b5a08;backdrop-filter:none;padding:0 30px}
+.top b{color:#203b48;font-size:15px}
+.top .sub{color:#849198}
+.user{background:#f7f9f8;border:1px solid #e1e8e5;color:#36515c}
+.content{max-width:1540px;padding:27px 30px}
+.head h1{font-size:24px;color:#203b48;letter-spacing:0;font-weight:750}
+.head p{color:#7b898f}
+.card{background:#fff;border:1px solid #e3e9e7;border-radius:13px;box-shadow:0 3px 12px #18374608;backdrop-filter:none;padding:18px}
+.card:after{display:none}
+.metric{min-height:116px}
+.metric .label{color:#74848a;font-weight:600}
+.metric strong{color:#203b48;font-size:27px}
+.metric small{color:#278b7d}
+.section h3,.card h3{color:#294b57}
+.btn{background:#176b78;border:1px solid #176b78;border-radius:8px;box-shadow:none;font-weight:650;padding:10px 15px}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+.btn.gold{background:#c39a55;border-color:#c39a55;color:#172f39}
+.btn.light{background:#edf4f2;color:#24525a;border:1px solid #d8e6e1;box-shadow:none}
+.btn.danger{background:#fff1f1;border-color:#f0dada;color:#ad4e56}
+table{min-width:650px}
+th{background:#f6f8f7;color:#71818a}
+td{color:#314b55;border-color:#e8edeb}
+.pill{background:#e8f5f0;color:#267a66;border:1px solid #d5ebe3}
+.pill.warn{background:#fff5e5;color:#926b2d}
+.pill.bad{background:#fff0f0;color:#ad4e56}
+.notice{background:#eef6f3;border-right:3px solid #2a9d8f;color:#345b5c}
+.field input,.field select{background:#fff;border:1px solid #dbe4e1;border-radius:8px;color:#203641}
+.field input:focus,.field select:focus{border-color:#58a99e;box-shadow:0 0 0 3px #2a9d8f18}
+.toast{background:#142d3b;box-shadow:0 8px 25px #142d3b25}
+.authgate{background:#f1f5f3!important}
+.authcard{background:#fff;border:1px solid #e2e9e6;border-radius:16px;box-shadow:0 12px 38px #18374612;backdrop-filter:none}
+.authcard h2{color:#203b48}
+.authcard input{border:1px solid #dbe4e1;border-radius:8px}
+.crystal-hero{background:linear-gradient(115deg,#142d3b,#1d5962);border:0;border-radius:16px;box-shadow:0 8px 24px #173b5a16;min-height:225px}
+.crystal-hero:before{border-color:#ffffff22;box-shadow:0 0 0 18px #ffffff08,0 0 0 38px #ffffff05}
+.hero-eyebrow{color:#a9ddd4}
+.hero-copy h2{color:#fff}
+.hero-copy p{color:#d1e2e1}
+.hero-status{background:#ffffff12;border-color:#ffffff35;color:#c9eee4}
+.hero-yacht .orbit{border-color:#8acdc3;box-shadow:0 0 10px #4db6a8}
+@media(max-width:950px){.side{width:205px}.content{padding:20px}}
+@media(max-width:650px){.side{width:100%;padding:12px 10px}.nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.nav button{padding:8px 9px;font-size:11px}.top{padding:0 13px}.content{padding:14px}.grid{gap:9px}.card{padding:13px}.metric strong{font-size:23px}.crystal-hero{padding:17px;min-height:0}}
+
 </style><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style id="sharm-cruise-visual-refresh-20270102">
 /* SHARM CRUISE — complete visual refresh: calm luxury, readable operations */
