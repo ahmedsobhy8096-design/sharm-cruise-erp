@@ -1,0 +1,29 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const html=fs.readFileSync('index.html','utf8');
+
+function has(value,message){assert.ok(html.includes(value),message||('Missing app contract: '+value));}
+has('name="email"','Login email field must exist');
+has('name="password"','Login password field must exist');
+has("sb.auth.signInWithPassword",'Password login must use Supabase Auth');
+has("sb.auth.signUp",'Signup must use Supabase Auth');
+has("sb.auth.resetPasswordForEmail",'Password reset must be wired');
+has("sb.auth.updateUser({password:x.password})",'Password recovery must save a new password');
+has("sb.auth.onAuthStateChange",'Auth state listener must be registered');
+has("sb.auth.getSession()",'Existing sessions must be restored after reload');
+has("let currentUser=null,currentRole=null,remoteReady=false,activationPromise=null,activationUserId=null",'Auth state must be explicit, not implicit globals');
+has("if(activationPromise&&activationUserId===userId)return activationPromise",'Concurrent session events must not load the same profile twice');
+has("if(remoteReady&&currentUser?.id===userId)return",'An already loaded session must not reload the whole ERP');
+has("if(!pr.data||!pr.data.is_active)throw new Error('الحساب غير مفعل')",'Inactive profiles must be rejected');
+has("manager:'مدير رئيسي',accounts:'حسابات',marketing:'تسويق',operations:'تشغيل'",'All four staff roles must be recognized');
+has("if(remoteReady&&!['manager','accounts','operations'].includes(currentRole))",'Marketing must remain read-only in the UI');
+has("field('موعد البيك أب','pickupTime','19:30')",'Pickup time must remain on the booking form');
+has("if(f.dataset.submitting==='1')return",'Duplicate booking submissions must be blocked in the UI');
+has("sb.rpc('create_booking_atomic'",'Booking creation must use the atomic database RPC');
+has("client_id:null,client_name:null",'Customer name must not be sent or stored from the booking form');
+assert.ok(!html.includes("field('اسم العميل','clientName'"),'Customer name field must not be rendered');
+has("request_payment_reversal",'Accounts refund requests must use the approval workflow');
+has("approve_payment_reversal",'Manager refund approval must be wired');
+has("create_reception_dispatch_round_trip",'Reception-aware round-trip dispatch must be wired');
+has("approve_reception_aware_dispatch_route_plan",'Route approval must use the guarded RPC');
+console.log('SHARM CRUISE auth, session restore, role, booking, and dispatch contract tests passed');
