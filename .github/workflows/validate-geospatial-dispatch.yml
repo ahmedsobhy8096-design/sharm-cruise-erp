@@ -120,7 +120,7 @@ jobs:
           assert "طلبات رد التحصيل بانتظار اعتمادك" in html
           assert "cash_daily_reconciliation" in html
           assert "مطابقة التحصيلات والتسليم اليومي" in html
-          reconciliation = Path("supabase/migrations/20270102032000_add_daily_cash_reconciliation_view.sql").read_text(encoding="utf-8")
+          reconciliation = Path("supabase/migrations/20270102033000_track_operational_expense_payment_method.sql").read_text(encoding="utf-8")
           assert "security_invoker = true" in reconciliation
           assert "cash_not_yet_confirmed_handed_over" in reconciliation
           assert "expenses_total" in reconciliation
