@@ -213,6 +213,14 @@ jobs:
           assert "تلقائي حسب الأولوية والسعة المتبقية" in html
           assert "complimentary_count" in capacity_migration
           assert "v_incoming_pax" in capacity_migration
+          reception_dispatch = Path("supabase/migrations/20270102083000_add_reception_aware_dispatch_route_stops.sql").read_text(encoding="utf-8")
+          assert "ordered_stop_reception_ids" in reception_dispatch
+          assert "sync_transfer_reception" in reception_dispatch
+          assert "new.reception_id is distinct from v_booking_reception" in reception_dispatch
+          assert "trg_sync_transfer_reception" in reception_dispatch
+          assert "t.reception_id is distinct from b.reception_id" in reception_dispatch
+          assert "if(bookings.some(b=>b.reception_id))" in html
+          print("Reception stop identity schema and transfer-to-booking reception consistency checks passed")
           print("Boat priority allocation, external handoff approval, RLS, and complimentary capacity checks passed")
           print("Cash handover audit protections and safe trigger scope checks passed")
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
