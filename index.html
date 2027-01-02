@@ -170,6 +170,19 @@ function groupMoney(rows,key,valueKey){return rows.reduce((a,r)=>{const k=r[key]
 function formatMoneyGroups(groups){const entries=Object.entries(groups);return entries.length?entries.map(([k,v])=>money(v)+' '+k).join(' · '):'0';}
 function metric(label,value,sub){return `<div class="card metric"><div class="label">${label}</div><strong>${value}</strong><small>${sub}</small></div>`}
 function tableBookings(){return db.bookings.map(b=>`<tr><td><b>${b.id}</b></td><td>${b.office}</td><td>${b.hotel}</td><td>${b.adult}/${b.child}/${b.infant}</td><td>${b.boat||'غير محدد'}</td><td><span class="pill ${b.status==='مراجعة'?'warn':''}">${b.status}</span></td><td>${b.date}</td><td>${b.pickupTime||'غير محدد'}</td><td>${b.hasCollection?money(b.collectionAmount)+' '+b.collectionCurrency:'لا يوجد'}</td><td><button class="btn light" ${b.phone?'':'disabled'} onclick="openWhatsApp('${b.id}')">فتح واتساب</button></td></tr>`).join('')}
+function allocateDispatchGroups(bookings,active){
+ const sorted=bookings.slice().sort((a,b)=>Number(b.paxTotal||0)-Number(a.paxTotal||0)||String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo));
+ const groups=[];
+ for(const b of sorted){
+  const pax=Number(b.paxTotal||0);if(pax<1)throw new Error('عدد ركاب غير صحيح في الحجز '+b.bookingNo);
+  let g=groups.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.vehicle.capacity-a.pax-pax)-(b.vehicle.capacity-b.pax-pax))[0];
+  if(!g){const used=new Set(groups.map(x=>x.vehicle.id));const v=active.filter(x=>!used.has(x.id)&&Number(x.capacity)>=pax).sort((a,b)=>Number(a.capacity)-Number(b.capacity))[0];if(!v)throw new Error('السعة المتاحة لا تكفي لتوزيع كل الحجوزات دون تجاوز سعة أي عربية. الحجز '+b.bookingNo+' يحتاج '+pax+' مقاعد.');g={vehicle:v,pax:0,bookings:[]};groups.push(g);}
+  g.pax+=pax;g.bookings.push(b);
+ }
+ groups.forEach(g=>g.bookings.sort((a,b)=>String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo)));
+ if(groups.length>20)throw new Error('عدد مجموعات العربيات تجاوز الحد الآمن للمقترح الواحد (20). قسّم التوزيع على دفعتين.');
+ return groups;
+}
 async function generateDispatchSuggestions(tripId){
  if(!['manager','operations'].includes(currentRole)){toast('توليد مقترحات التوزيع متاح للمدير والتشغيل فقط');return;}
  const trip=(db.trips||[]).find(t=>t.id===tripId&&t.status==='scheduled');
@@ -184,15 +197,7 @@ async function generateDispatchSuggestions(tripId){
    (b.receptionId?(!b.receptionActive||b.receptionGeocodeStatus!=='verified'||b.receptionLatitude===null||b.receptionLongitude===null):
     (b.hotelGeocodeStatus!=='verified'||b.hotelLatitude===null||b.hotelLongitude===null)));
   if(invalid.length)throw new Error('لا يمكن إنشاء المسارات: '+invalid.length+' حجز مؤكد يحتاج اعتماد موقع الفندق/الاستقبال واستكمال موعد البيك أب. أرقام الحجوزات: '+invalid.map(b=>b.bookingNo).join('، '));
-  const sorted=bookings.slice().sort((a,b)=>Number(b.paxTotal||0)-Number(a.paxTotal||0)||String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo));
-  const groups=[];
-  for(const b of sorted){
-   const pax=Number(b.paxTotal||0);if(pax<1)throw new Error('عدد ركاب غير صحيح في الحجز '+b.bookingNo);
-   let g=groups.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.vehicle.capacity-a.pax-pax)-(b.vehicle.capacity-b.pax-pax))[0];
-   if(!g){const used=new Set(groups.map(x=>x.vehicle.id));const v=active.filter(x=>!used.has(x.id)&&Number(x.capacity)>=pax).sort((a,b)=>Number(a.capacity)-Number(b.capacity))[0];if(!v)throw new Error('السعة المتاحة لا تكفي لتوزيع كل الحجوزات دون تجاوز سعة أي عربية. الحجز '+b.bookingNo+' يحتاج '+pax+' مقاعد.');g={vehicle:v,pax:0,bookings:[]};groups.push(g);}
-   g.pax+=pax;g.bookings.push(b);
-  }
-  if(groups.length>20)throw new Error('عدد مجموعات العربيات تجاوز الحد الآمن للمقترح الواحد (20). قسّم التوزيع على دفعتين.');
+  const groups=allocateDispatchGroups(bookings,active);
   groups.forEach(g=>g.bookings.sort((a,b)=>String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo)));
   async function getRoad(stops){
    const coords=stops.map(h=>h.lon+','+h.lat).join(';');
