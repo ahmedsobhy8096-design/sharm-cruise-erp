@@ -289,7 +289,7 @@ function wireRemoteForms(){
   try{
    const office=await findOrCreateByName('offices',x.office);
    const hotel=(db.hotels||[]).find(h=>String(h.name||'').trim().toLocaleLowerCase()===String(x.hotel||'').trim().toLocaleLowerCase()&&h.area_id);
-   if(!hotel)throw new Error('اختار الفندق من قائمة الفنادق المرجعية عشان المنطقة تتسجل تلقائيًا');
+   if(!hotel)throw new Error('اختار الفندق من قائمة الفنادق المرجعية عشان المنطقة تتسجل تلقائيًا');const hotelReceptionOptions=(db.hotelReceptions||[]).filter(r=>r.hotel_id===hotel.id);if(hotelReceptionOptions.length&&!x.receptionId)throw new Error('اختار نقطة الاستقبال الصحيحة للفندق قبل حفظ الحجز');
    const client=await findOrCreateClient(x.clientName,x.phone,hotel.id);
    const collectionAmount=Number(x.collectionAmount||0);const result=await sb.rpc('create_booking_atomic',{p:{trip_date:x.date,boat_id:boat.id,office_id:office.id,hotel_id:hotel.id,client_id:client.id,client_name:x.clientName||null,client_phone:x.phone||null,adults:Number(x.adult||0),children:Number(x.child||0),infants:Number(x.infant||0),complimentary_count:Number(x.complimentary||0),pickup_time:x.pickupTime||null,currency:currencyCode(x.priceCurrency||'EGP'),unit_price:Number(x.price||0),pay_amount:x.collectionCurrency?collectionAmount:0,pay_currency:x.collectionCurrency||null,customer_language:x.language||'en',reception_id:x.receptionId||null}});if(result.error)throw result.error;await refreshRemote();toast('تم حفظ الحجز وربطه بالترانسفير والتحصيل في عملية واحدة · SC-'+result.data);
   }catch(err){toast('تعذر حفظ الحجز: '+(err.message||err));if(f.isConnected){delete f.dataset.submitting;const btn=f.querySelector('button[type=submit],button:not([type])');if(btn){btn.disabled=false;btn.textContent='حفظ الحجز';}}}
