@@ -678,7 +678,7 @@ async function saveSuggestedDispatchRoute(){
    return_duration_s:r.returnDuration,return_hotel_ids:r.returnHotelIds,
    outbound_stop_keys:r.outboundStopKeys,return_stop_keys:r.returnStopKeys
   }));
-  const r=await sb.rpc('create_reception_aware_multi_vehicle_round_trip_dispatch_suggestions',{p_trip_id:p.tripId,p_routes:payload});
+  const r=await sb.rpc('create_reception_dispatch_round_trip',{p_trip_id:p.tripId,p_routes:payload});
   if(r.error)throw r.error;
   dispatchPreview=null;await refreshRemote();
   toast('تم حفظ مسارات الذهاب والعودة لكل العربيات — مقترحات غير معتمدة');
