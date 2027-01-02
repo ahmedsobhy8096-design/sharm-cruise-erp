@@ -1,0 +1,1 @@
+alter function public.create_reception_aware_multi_vehicle_round_trip_dispatch_sugges(uuid,jsonb) rename to create_reception_dispatch_round_trip;

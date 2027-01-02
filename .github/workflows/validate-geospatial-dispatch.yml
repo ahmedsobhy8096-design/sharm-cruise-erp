@@ -1,0 +1,313 @@
+name: Validate geospatial transfer dispatch
+# Includes the latest integrated dispatcher syntax and round-trip guards.
+on:
+  push:
+    branches:
+      - feature/geospatial-transfer-dispatch-integrated
+  pull_request:
+    branches:
+      - main
+jobs:
+  validate-dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check inline browser JavaScript
+        run: |
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>', html, re.I)
+          if not scripts:
+              raise SystemExit("No inline browser scripts found")
+          for i, source in enumerate(scripts):
+              path = Path(f"/tmp/sharm-inline-{i}.js")
+              path.write_text(source, encoding="utf-8")
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Validated {len(scripts)} inline script block(s)")
+          PY
+      - name: Check dispatch safeguards
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          sql = Path("supabase/migrations/20270101225818_preserve_osrm_hotel_stop_order_and_cancel_stale_dispatch_suggestions.sql").read_text(encoding="utf-8")
+          round_trip = Path("supabase/migrations/20270101230439_create_return_transfer_assignments_and_capacity_guard.sql").read_text(encoding="utf-8")
+          return_capacity = Path("supabase/migrations/20270101231000_support_return_leg_capacity_and_complimentary_passengers.sql").read_text(encoding="utf-8")
+          assert "geocode_status==='verified'" in html
+          assert "searchHotelGeoCandidates" in html
+          assert "map.on('click'" in html
+          assert "اختيار يدوي من الخريطة" in html
+          assert "outbound_hotel_ids" in html
+          assert "approve_dispatch_route_plan" in html
+          assert "ordered_hotel_ids" in sql
+          assert "status='cancelled'" in sql
+          assert "scheduled_departure_time" not in sql
+          assert "time '21:00'" not in sql.lower()
+          assert "'return','planned'" in round_trip
+          assert "v_existing_assigned_pax" in round_trip
+          assert "direction in ('outbound','round_trip')" in round_trip
+          assert "complimentary_count" in return_capacity
+          assert "function pickupMinutes(value)" in html
+          assert "earliestPickup(a)-earliestPickup(b)||b.pax-a.pax" in html
+          assert "estimatedRoadMinutes=km*1.5/25*60+5" in html
+          assert "timePenalty=gap<estimatedRoadMinutes" in html
+          assert "const assignedIds=bins.flatMap" in html
+          assert "new Set(assignedIds).size!==ids.length" in html
+          assert "const splitHotels=" in html
+          assert "فشل تحقق السعة" in html
+          assert "const timingConflicts=[]" in html
+          assert "outboundRoute.legs" in html
+          assert "dispatchPreview.hasTimingConflicts" in html
+          assert "الحفظ متوقف" in html
+          assert "direction='return'" in return_capacity
+          assert "ترتيب تكليفات الذهاب غير مطابق للمسار المحفوظ" in Path("supabase/migrations/20270102020000_validate_outbound_transfer_stop_sequence.sql").read_text(encoding="utf-8")
+          approval = Path("supabase/migrations/20270102020500_validate_dispatch_booking_snapshot_and_audit_approval.sql").read_text(encoding="utf-8")
+          assert "t.pickup_time is distinct from b.pickup_time" in approval
+          assert "t.passenger_count<>(b.adults+b.children+b.infants+coalesce(b.complimentary_count,0))" in approval
+          assert "approve_round_trip" in approval
+          audit_dispatch = Path("supabase/migrations/20270102021000_audit_dispatch_route_plan_changes.sql").read_text(encoding="utf-8")
+          assert "after insert or update or delete on public.dispatch_route_plans" in audit_dispatch
+          assert "execute function public.write_audit_log()" in audit_dispatch
+          stale_cleanup = Path("supabase/migrations/20270102022000_cancel_stale_transfers_when_dispatch_plan_cancelled.sql").read_text(encoding="utf-8")
+          assert "after update of status on public.dispatch_route_plans" in stale_cleanup
+          assert "where route_plan_id = old.id" in stale_cleanup
+          assert "and status = 'planned'" in stale_cleanup
+          single_route = Path("supabase/migrations/20270102023000_fix_single_vehicle_dispatch_replacement_and_complimentary.sql").read_text(encoding="utf-8")
+          assert "coalesce(b.complimentary_count,0)" in single_route
+          assert "route_plan_id is null" in single_route
+          single_lookup_fix = Path("supabase/migrations/20270102026000_fix_single_vehicle_transfer_lookup_missing_created_at.sql").read_text(encoding="utf-8")
+          assert "order by id desc limit 1 for update" in single_lookup_fix
+          assert "v_def := replace(v_def,'order by created_at desc limit 1 for update','order by id desc limit 1 for update');" in single_lookup_fix
+          multi_vehicle_fix = Path("supabase/migrations/20270102024000_fix_multi_vehicle_dispatch_transfer_lookup.sql").read_text(encoding="utf-8")
+          assert "t.status=''planned''" in multi_vehicle_fix
+          assert "t.route_plan_id is null" in multi_vehicle_fix
+          assert "'where t.trip_id=p_trip_id and t.booking_id=v_booking.id and t.status=''planned'' and t.route_plan_id is null and t.direction in (''outbound'',''round_trip'') order by t.id desc limit 1 for update'" in multi_vehicle_fix
+          return_approval_fix = Path("supabase/migrations/20270102025000_approve_only_current_suggested_return_plan.sql").read_text(encoding="utf-8")
+          assert "and status=''suggested''" in return_approval_fix
+          assert "set status=''cancelled''" in single_route
+          assert "routePlanId:t.route_plan_id||''" in html
+          assert "createdAt:t.created_at" not in html
+          assert ".filter(t=>['planned','assigned','picked_up','completed'].includes(t.status))" in html
+          assert "سجل تكليفات الترانسفير" in html
+          assert "paxTotal:Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0)" in html
+          assert "field('COMPLIMENTARY','complimentary','0','number')" in html
+          assert "complimentary_count:Number(x.complimentary||0)" in html
+          assert "counts.some(n=>!Number.isInteger(n)||n<0)" in html
+          collection_rpc = Path("supabase/migrations/20270102030000_record_collection_atomically_with_invoice_and_booking_links.sql").read_text(encoding="utf-8")
+          assert "create or replace function public.record_collection_atomic" in collection_rpc
+          assert "p_booking_no" in collection_rpc and "p_invoice_no" in collection_rpc
+          assert "for update" in collection_rpc
+          assert "grant execute on function public.record_collection_atomic" in collection_rpc
+          assert "sb.rpc('record_collection_atomic'" in html
+          assert "sb.from('payments').insert" not in html
+          invoice_guard = Path("supabase/migrations/20270102031000_protect_invoice_booking_uniqueness_and_overpayment.sql").read_text(encoding="utf-8")
+          assert "invoice_items_one_invoice_per_booking" in invoice_guard
+          assert "p_amount > v_balance" in invoice_guard
+          assert "v_invoice_status='cancelled'" in invoice_guard
+          assert "value=\"JOD\">دينار أردني" in html
+          assert "request_payment_reversal" in html
+          assert "approve_payment_reversal" in html
+          assert "approvePaymentReversal" in html
+          assert "editPayment(" not in html
+          assert "طلبات رد التحصيل بانتظار اعتمادك" in html
+          assert "cash_daily_reconciliation" in html
+          assert "مطابقة التحصيلات والتسليم اليومي" in html
+          reconciliation = Path("supabase/migrations/20270102033000_track_operational_expense_payment_method.sql").read_text(encoding="utf-8")
+          assert "security_invoker = true" in reconciliation
+          assert "cash_not_yet_confirmed_handed_over" in reconciliation
+          assert "expenses_total" in reconciliation
+          assert "expense_count" in reconciliation
+          assert "cash_expenses" in reconciliation
+          assert "unclassified_expenses" in reconciliation
+          assert "cash_after_recorded_cash_expenses" in reconciliation
+          assert "payment_method" in reconciliation
+          assert "paymentMethod" in html
+          assert "tripId" in html
+          assert "trip_id:x.tripId||null" in html
+          assert "تكلفة التشغيل حسب الرحلة" in html
+          trip_expense_migration = Path("supabase/migrations/20270102034000_index_trip_operating_expenses.sql").read_text(encoding="utf-8")
+          assert "operational_expenses_trip_date_currency_idx" in trip_expense_migration
+          assert "مصروفات اليوم" in html
+          assert "timezone('Africa/Cairo'" in reconciliation
+          profitability = Path("supabase/migrations/20270102035000_add_trip_profitability_summary.sql").read_text(encoding="utf-8")
+          margin_guard = Path("supabase/migrations/20270102036000_prevent_margin_calculation_for_unpriced_bookings.sql").read_text(encoding="utf-8")
+          assert "trip_profitability_summary" in profitability
+          assert "photo_juice_value" in profitability
+          assert "estimated_ticket_margin" in margin_guard
+          assert "unpriced_pax" in margin_guard
+          assert "غير مكتمل التسعير" in html
+          assert "db.tripProfitability" in html
+          invoice_rpc = Path("supabase/migrations/20270102037000_create_office_invoice_atomic_from_unbilled_bookings.sql").read_text(encoding="utf-8")
+          assert "create_office_invoice_atomic" in invoice_rpc
+          assert "not exists(select 1 from public.invoice_items ii where ii.booking_id=b.id)" in invoice_rpc
+          assert "for update" in invoice_rpc
+          assert "b.unit_price<=0" in invoice_rpc
+          assert "photo_juice_fee" in invoice_rpc
+          assert "grant execute on function public.create_office_invoice_atomic" in invoice_rpc
+          assert "sb.rpc('create_office_invoice_atomic'" in html
+          assert "invoiceForm" in html
+          aging = Path("supabase/migrations/20270102038000_add_office_invoice_aging_view.sql").read_text(encoding="utf-8")
+          assert "office_invoice_aging" in aging
+          assert "security_invoker=true" in aging
+          assert "30+" in aging and "25-29" in aging and "20-24" in aging and "15-19" in aging and "10-14" in aging
+          assert "db.invoiceAging" in html
+          assert "عمر الفاتورة" in html
+          pricing_queue = Path("supabase/migrations/20270102039000_add_unbilled_booking_pricing_review_queue.sql").read_text(encoding="utf-8")
+          assert "unbilled_booking_pricing_queue" in pricing_queue
+          assert "security_invoker=true" in pricing_queue
+          assert "not exists(select 1 from public.invoice_items ii where ii.booking_id=b.id)" in pricing_queue
+          assert "db.unbilledPricingQueue" in html
+          assert "مراجعة تسعير الحجوزات قبل الفوترة" in html
+          confirmed_only = Path("supabase/migrations/20270102040000_invoice_only_confirmed_bookings_and_flag_pending_review.sql").read_text(encoding="utf-8")
+          assert "b.status='confirmed'" in confirmed_only
+          assert "pending_review" in confirmed_only
+          assert "بانتظار مراجعة/تأكيد الحجز" in html
+          assert "officeLookup=await sb.from('offices').select('id,name').ilike('name',officeName).limit(2)" in html
+          assert "المكتب غير مسجل؛ اختاره/سجله في إدارة المكاتب أولاً" in html
+          assert "اسم المكتب غير فريد؛ راجع إدارة المكاتب قبل التحصيل" in html
+          assert "const office=await findOrCreateByName('offices',x.office);const res=await sb.rpc('record_collection_atomic'" not in html
+          cash_guard = Path("supabase/migrations/20270102041000_protect_cash_handover_audit_trail.sql").read_text(encoding="utf-8")
+          cash_guard_fix = Path("supabase/migrations/20270102042000_fix_cash_handover_guard_trigger_record_scope.sql").read_text(encoding="utf-8")
+          assert "trg_guard_cash_handover_mutation" in cash_guard
+          assert "trg_guard_cash_handover_line_mutation" in cash_guard
+          assert "لا يمكن حذف محضر تسليم خزنة" in cash_guard
+          assert "لا يمكن حذف بند محضر الخزنة" in cash_guard
+          assert "if tg_table_name='cash_handovers' and tg_op='UPDATE' then" in cash_guard_fix
+          assert "old.status in ('confirmed','closed')" in cash_guard_fix
+          assert "old.status in ('confirmed','closed')\\n      and new.status" not in cash_guard_fix
+          assert "officeLookup=await sb.from('offices').select('id,name').ilike('name',officeName).limit(2)" in html
+          handoff_migration = Path("supabase/migrations/20270102050000_add_external_boat_handoffs_and_rls.sql").read_text(encoding="utf-8")
+          capacity_migration = Path("supabase/migrations/20270102051000_count_complimentary_in_boat_capacity.sql").read_text(encoding="utf-8")
+          assert "external_boat_handoffs" in handoff_migration
+          assert "enable row level security" in handoff_migration.lower()
+          assert "approve_external_boat_handoff" in handoff_migration
+          assert "external_boat_companies_staff_read" in handoff_migration
+          assert "requestExternalBoatHandoff" in html
+          assert "approveExternalBoatHandoff" in html
+          assert "external_boat_handoffs" in html
+          assert "printExternalHandoffSituation" in html
+          external_print = html.split("function printExternalHandoffSituation(id){", 1)[1].split("async function rejectIntakeCase", 1)[0]
+          assert "data.hotel" in external_print and "data.phone" in external_print
+          assert "c.office" not in external_print and "office_name" not in external_print and "rawSummary" not in external_print
+          assert "renderExternalBookingHandoffs" in html
+          assert "requestExternalBookingHandoff" in html
+          assert "booking_id:bookingId" in html
+          assert "h.booking_id" in external_print or "h.booking_id" in html
+          assert "const b=h.booking_id?(db.bookings||[]).find" in html
+          assert "تسليم حجز مسجل لشركة خارجية" in html
+          assert "طباعة Situation خارجية (بدون اسم المكتب)" in html
+          external_whatsapp = html.split("function openExternalBoatWhatsApp(id){", 1)[1].split("function printExternalHandoffSituation(id){", 1)[0]
+          assert "whatsapp_phone" in html and "saveExternalCompanyWhatsApp" in html
+          assert "https://wa.me/" in external_whatsapp and "encodeURIComponent" in external_whatsapp
+          assert "c.office" not in external_whatsapp and "office_name" not in external_whatsapp
+          assert "order('dispatch_priority',{ascending:true,nullsFirst:false})" in html
+          assert "requestedPax" in html and "used+requestedPax<=candidate.capacity" in html
+          assert "تلقائي حسب الأولوية والسعة المتبقية" in html
+          assert "complimentary_count" in capacity_migration
+          assert "v_incoming_pax" in capacity_migration
+          reception_dispatch = Path("supabase/migrations/20270102083000_add_reception_aware_dispatch_route_stops.sql").read_text(encoding="utf-8")
+          assert "ordered_stop_reception_ids" in reception_dispatch
+          assert "sync_transfer_reception" in reception_dispatch
+          assert "new.reception_id is distinct from v_booking_reception" in reception_dispatch
+          assert "trg_sync_transfer_reception" in reception_dispatch
+          assert "t.reception_id is distinct from b.reception_id" in reception_dispatch
+          assert "const locationForBooking=b=>" in html
+          reception_map = html.split("function initDispatchMap(hotels){", 1)[1].split("let dispatchMapInstance=null", 1)[0]
+          assert "db.hotelReceptions" in reception_map
+          assert "receptionForm.elements.receptionId.value" in reception_map
+          assert "اختيار يدوي من الخريطة" in reception_map
+          assert "نقطة استقبال معتمدة" in reception_map
+          reception_submit = html.split("const receptionGeoForm=document.getElementById('receptionGeoForm');", 1)[1].split("const tr=document.getElementById('transferForm');", 1)[0]
+          assert "r.id===x.receptionId&&r.is_active" in reception_submit
+          assert "if(!String(x.source||'').trim())" in reception_submit
+          assert ".eq('is_active',true).select('id').maybeSingle()" in reception_submit
+          assert "lat < -90||lat > 90||lng < -180||lng > 180" in html
+          assert "function selectReceptionForGeo(id)" in html
+          assert "مراجعة النقطة" in html
+          assert "r.geocode_source||'—'" in html
+          assert ".filter(r=>r.is_active).map(r=>'<option value=\"'" in html
+
+          route_preview = html.split("async function previewDispatchRoute(tripId){", 1)[1].split("async function saveSuggestedDispatchRoute(){", 1)[0]
+          assert "locationForBooking" in route_preview
+          assert "receptionById.get(b.reception_id)" in route_preview
+          assert "r.geocode_status!=='verified'" in route_preview
+          assert "outboundReceptionIds" in route_preview
+          assert "returnReceptionIds" in route_preview
+          save_guard = html.split("async function saveSuggestedDispatchRoute(){", 1)[1].split("async function approveDispatchRoutePlan", 1)[0]
+          assert "الحفظ والاعتماد متوقفان لحين ترقية دوال قاعدة البيانات" not in save_guard
+          assert "create_reception_dispatch_round_trip" in save_guard
+          cancel_rpc = Path("supabase/migrations/20270102103000_add_cancel_reception_aware_dispatch_route.sql").read_text(encoding="utf-8")
+          assert "cancel_reception_aware_dispatch_route_plan" in cancel_rpc
+          assert "v_matches<>1" in cancel_rpc
+          assert "status='cancelled'" in cancel_rpc
+          assert "لا يمكن إلغاء مسار بدأ تنفيذه أو تم إسناده" in cancel_rpc
+          pending_guard = Path("supabase/migrations/20270102104500_guard_duplicate_pending_reception_dispatch_suggestions.sql").read_text(encoding="utf-8")
+          assert "الحجز موجود بالفعل في مقترح توزيع معلق" in pending_guard
+          assert "p.status='suggested'" in pending_guard
+          assert "p.algorithm_version='osrm-reception-mixed-v1'" in pending_guard
+          assert "cancelReceptionDispatchRoutePlan" in html
+          assert "function editFleetVehicle(id)" in html
+          vehicle_guard = Path("supabase/migrations/20270102111500_guard_vehicle_dispatch_changes.sql").read_text(encoding="utf-8")
+          assert "guard_vehicle_dispatch_changes" in vehicle_guard
+          assert "status='suggested'" in vehicle_guard
+          assert "status in('assigned','picked_up')" in vehicle_guard
+          assert "new.capacity<v_max_assigned" in vehicle_guard
+
+          assert "للسيارة مقترح توزيع معلق" in html
+          assert "لا يمكن إيقاف السيارة ولديها تكليفات بدأت أو تم إسنادها" in html
+          assert "vehicleId:t.vehicle_id||''" in html
+          assert "تعديل البيانات" in html
+          assert "مصدر الإحداثيات مطلوب قبل الاعتماد" in html
+          assert ".eq('is_active',true).select('id').maybeSingle()" in html
+          assert 'name="source" placeholder="رابط أو Google Maps / OSM" required' in html
+
+          reception_integrity = Path("supabase/migrations/20270102113000_protect_hotel_reception_integrity.sql").read_text(encoding="utf-8")
+          assert "validate_hotel_reception_integrity" in reception_integrity
+          assert "new.geocode_status='verified'" in reception_integrity
+          assert "new.geocode_source" in reception_integrity
+          assert "لا يمكن نقل نقطة استقبال مرتبطة بحجوزات أو ترانسفيرات سابقة" in reception_integrity
+          assert "prevent_removing_reception_group_member" in reception_integrity
+
+
+          assert "إلغاء المقترح" in html
+
+          reception_rpc = Path("supabase/migrations/20270102090000_add_reception_aware_round_trip_dispatch_rpcs.sql").read_text(encoding="utf-8")
+          assert "ordered_stop_keys" in reception_rpc
+          assert "create_reception_aware_multi_vehicle_round_trip_dispatch_suggestions" in reception_rpc
+          assert "approve_reception_aware_dispatch_route_plan" in reception_rpc
+          assert "r.geocode_status<>'verified'" in reception_rpc
+          assert "t.reception_id is distinct from b.reception_id" in reception_rpc
+          assert "array_position(v_stop_keys,v_key)" in reception_rpc
+          assert "outbound_stop_keys:r.outboundStopKeys" in html
+          assert "approve_reception_aware_dispatch_route_plan" in html
+          duplicate_guard = Path("supabase/migrations/20270102091500_guard_duplicate_reception_dispatch_assignments.sql").read_text(encoding="utf-8")
+          assert "لا يمكن توزيع الحجز على أكثر من سيارة" in duplicate_guard
+          assert "السيارة مكررة في المقترح" in duplicate_guard
+          rpc_rename = Path("supabase/migrations/20270102093000_rename_reception_dispatch_rpc_for_postgres_identifier_limit.sql").read_text(encoding="utf-8")
+          assert "rename to create_reception_dispatch_round_trip" in rpc_rename
+          assert "create_reception_dispatch_round_trip" in html
+          coordinate_ranges = Path("supabase/migrations/20270102094500_validate_dispatch_stop_coordinate_ranges.sql").read_text(encoding="utf-8")
+          assert "h.latitude not between -90 and 90" in coordinate_ranges
+          assert "h.longitude not between -180 and 180" in coordinate_ranges
+          assert "r.latitude not between -90 and 90" in coordinate_ranges
+          assert "r.longitude not between -180 and 180" in coordinate_ranges
+          assert "x.latitude < -90||x.latitude > 90||x.longitude < -180||x.longitude > 180" in html
+
+
+
+
+
+
+          print("Reception stop identity schema and transfer-to-booking reception consistency checks passed")
+          print("Boat priority allocation, external handoff approval, RLS, and complimentary capacity checks passed")
+          print("Cash handover audit protections and safe trigger scope checks passed")
+          print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
+          PY
