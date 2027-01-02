@@ -125,6 +125,9 @@ async function loadRemoteData(){
  for(const r of [...results,vehicleResult,companyResult,externalBoatResult])if(r.error)throw r.error;
  const [boats,offices,hotels,areas,trips,bookings,transfers,items,moves,cases,messages,clients,invoices,invoiceItems,handovers]=results.map(r=>r.data);
  const vehicles=vehicleResult.data,transferCompanies=companyResult.data;
+ const dispatchPlanResult=await sb.from('dispatch_route_plans').select('*,vehicles(vehicle_name,transfer_companies(name))').order('created_at',{ascending:false});
+ if(dispatchPlanResult.error)throw dispatchPlanResult.error;
+ db.dispatchPlans=dispatchPlanResult.data||[];
  db.vehicles=vehicles.map(v=>({id:v.id,companyId:v.company_id||'',company:v.transfer_companies?.name||'',name:v.vehicle_name,plate:v.plate_number||'',capacity:Number(v.capacity||0),active:!!v.is_active,driver:v.driver_name||'',phone:v.driver_phone||'',notes:v.notes||''}));
  db.transferCompanies=transferCompanies;
  db.externalBoatCompanies=externalBoatResult.data||[];
@@ -291,6 +294,9 @@ if(page==='transfers'){
  const vehicleOptions=activeVehicles.map(v=>'<option value="'+v.id+'">'+escapeHtml(v.company)+' · '+escapeHtml(v.name)+' · '+(v.capacity||'السعة غير مسجلة')+' راكب</option>').join('');
  let html='<div class="head"><div><h1>إدارة الترانسفير والأسطول</h1><p>أضف العربيات وقت ما تحتاجها، وحدد سعتها وبيانات السائق. مفيش أسطول ثابت مفروض عليك.</p></div></div>';
  html+='<div class="grid">'+metric('العربيات النشطة',activeVehicles.length,'متاحة للتوزيع الآن')+metric('إجمالي السعة النشطة',activeVehicles.reduce((n,v)=>n+v.capacity,0),'راكب حسب بياناتك')+metric('عربيات متوقفة',(db.vehicles||[]).filter(v=>!v.active).length,'يمكن إعادة تفعيلها')+metric('مشاوير مسجلة',db.transfers.length,'في قاعدة البيانات')+'</div>';
+ const visiblePlans=(db.dispatchPlans||[]).filter(p=>['suggested','approved','active','completed'].includes(p.status));
+ html+='<div class="card section"><h3>مقترحات ومسارات الترانسفير المحفوظة</h3><p class="muted">كل عربية لها مسار ذهاب وعودة. الاعتماد يتم للاتنين معًا بعد مراجعة الترتيب والسعة.</p><div class="tablewrap"><table><tr><th>الرحلة</th><th>العربية</th><th>الاتجاه</th><th>الركاب</th><th>المسافة</th><th>الحالة</th><th>إجراء</th></tr>'+
+ (visiblePlans.map(p=>'<tr><td>'+escapeHtml((db.trips||[]).find(t=>t.id===p.trip_id)?.trip_date||'—')+'</td><td>'+escapeHtml(p.vehicles?.transfer_companies?.name||'')+' · '+escapeHtml(p.vehicles?.vehicle_name||'—')+'</td><td>'+(p.leg==='outbound'?'ذهاب':'عودة')+'</td><td>'+Number(p.passenger_total||0)+' / '+Number(p.capacity_snapshot||0)+'</td><td>'+Math.round(Number(p.total_distance_m||0)/1000*10)/10+' كم</td><td><span class="pill '+(p.status==='suggested'?'warn':'')+'">'+(p.status==='suggested'?'مسودة تنتظر الاعتماد':p.status==='approved'?'معتمد':escapeHtml(p.status))+'</span></td><td>'+(p.leg==='outbound'&&p.status==='suggested'&&['manager','operations'].includes(currentRole)?'<button class="btn gold" type="button" onclick="approveDispatchPlan(\\''+p.id+'\\')">اعتماد الذهاب والعودة</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="7">لا توجد مسارات محفوظة حتى الآن.</td></tr>')+'</table></div></div>';
  const activeHotels=(db.hotels||[]).filter(h=>h.is_active);
  const gpsHotels=activeHotels.filter(h=>h.latitude!==null&&h.latitude!==undefined&&h.longitude!==null&&h.longitude!==undefined);
  const missingPickup=(db.bookings||[]).filter(b=>!String(b.pickupTime||'').trim()).length;
