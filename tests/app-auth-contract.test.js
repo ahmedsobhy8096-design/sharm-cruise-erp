@@ -19,6 +19,9 @@ has("manager:'مدير رئيسي',accounts:'حسابات',marketing:'تسويق
 has("if(remoteReady&&!['manager','accounts','operations'].includes(currentRole))",'Marketing must remain read-only in the UI');
 has('name="pickupTime" type="time" value="19:30" required','Pickup time must be a required time input');
 has("موعد البيك أب مطلوب وبصيغة صحيحة",'Booking submission must reject missing or malformed pickup times');
+const pickupMigration=fs.readFileSync('supabase/migrations/20270102035000_require_pickup_time_for_new_bookings.sql','utf8');
+assert.ok(pickupMigration.includes('alter table public.bookings alter column pickup_time set not null'),'Database must reject bookings without pickup time');
+assert.ok(pickupMigration.includes("nullif(btrim(p->>'pickup_time'),'') is null"),'Atomic booking RPC must reject missing pickup time');
 has("if(f.dataset.submitting==='1')return",'Duplicate booking submissions must be blocked in the UI');
 has("sb.rpc('create_booking_atomic'",'Booking creation must use the atomic database RPC');
 has("client_id:null,client_name:null",'Customer name must not be sent or stored from the booking form');
