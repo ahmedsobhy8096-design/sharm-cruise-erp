@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 html = Path("index.html").read_text(encoding="utf-8")
-scripts = re.findall(r"<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)</script>", html, re.IGNORECASE)
+scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", html, re.IGNORECASE)
 if not scripts:
     raise SystemExit("No inline JavaScript blocks found in index.html")
 
