@@ -90,6 +90,7 @@ html{background:#071729}body{min-height:100vh;color:#eaf7ff;background:radial-gr
 <script>
 const SUPABASE_URL='https://rqfkdagusitctapgjpuq.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_BTUyhqlPCzyiAo04YDN8Vg_4Z80XHkl';
+const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 let authMode='login';
 const authGate=document.getElementById('authGate'),authStatus=document.getElementById('authStatus');
 let currentUser=null,currentRole=null,remoteReady=false,activationPromise=null,activationUserId=null;
