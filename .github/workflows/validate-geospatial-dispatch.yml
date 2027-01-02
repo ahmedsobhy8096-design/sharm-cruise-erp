@@ -219,7 +219,7 @@ jobs:
           assert "new.reception_id is distinct from v_booking_reception" in reception_dispatch
           assert "trg_sync_transfer_reception" in reception_dispatch
           assert "t.reception_id is distinct from b.reception_id" in reception_dispatch
-          assert "if(bookings.some(b=>b.reception_id))" in html
+          assert "const locationForBooking=b=>" in html
           reception_map = html.split("function initDispatchMap(hotels){", 1)[1].split("let dispatchMapInstance=null", 1)[0]
           assert "db.hotelReceptions" in reception_map
           assert "receptionForm.elements.receptionId.value" in reception_map
