@@ -1,27 +1,34 @@
-// Pure unit tests for the dispatch capacity allocator in index.html.
 const assert = require('node:assert/strict');
-function allocate(bookings, vehicles) {
- const active=vehicles.filter(v=>v.active&&Number.isInteger(Number(v.capacity))&&Number(v.capacity)>0).sort((a,b)=>Number(b.capacity)-Number(a.capacity));
- if(!active.length)throw new Error('no active vehicles');
- const sorted=bookings.slice().sort((a,b)=>Number(b.paxTotal||0)-Number(a.paxTotal||0)||String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo));
- const groups=[];
- for(const booking of sorted){
-  const pax=Number(booking.paxTotal||0);if(pax<1)throw new Error('invalid passenger count');
-  let group=groups.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.vehicle.capacity-a.pax-pax)-(b.vehicle.capacity-b.pax-pax))[0];
-  if(!group){const used=new Set(groups.map(x=>x.vehicle.id));const vehicle=active.filter(x=>!used.has(x.id)&&Number(x.capacity)>=pax).sort((a,b)=>Number(a.capacity)-Number(b.capacity))[0];if(!vehicle)throw new Error('capacity exceeded');group={vehicle,pax:0,bookings:[]};groups.push(group);}
-  group.pax+=pax;group.bookings.push(booking);
- }
- groups.forEach(g=>g.bookings.sort((a,b)=>String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo)));
- if(groups.length>20)throw new Error('too many groups');
- return groups;
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('index.html', 'utf8');
+const start = html.indexOf('function allocateDispatchGroups(');
+assert.notEqual(start, -1, 'allocator must exist in index.html');
+const brace = html.indexOf('{', start);
+let depth = 0, end = -1;
+for (let i = brace; i < html.length; i++) {
+  if (html[i] === '{') depth++;
+  else if (html[i] === '}' && --depth === 0) { end = i + 1; break; }
 }
-const vehicles=[{id:'v1',capacity:8,active:true},{id:'v2',capacity:12,active:true},{id:'v3',capacity:20,active:false}];
-const groups=allocate([{bookingNo:1,paxTotal:7,pickupTime:'09:30'},{bookingNo:2,paxTotal:5,pickupTime:'09:00'},{bookingNo:3,paxTotal:3,pickupTime:'08:30'},{bookingNo:4,paxTotal:4,pickupTime:'09:15'}],vehicles);
-assert.equal(groups.length,2);
-assert.ok(groups.every(g=>g.pax<=g.vehicle.capacity));
-assert.deepEqual(groups.flatMap(g=>g.bookings.map(b=>b.bookingNo)).sort(),[1,2,3,4]);
-assert.deepEqual(groups.flatMap(g=>g.bookings).filter(b=>b.bookingNo===3).map(b=>b.bookingNo),[3]);
-assert.throws(()=>allocate([{bookingNo:9,paxTotal:13,pickupTime:'09:00'}],vehicles),/capacity exceeded/);
-assert.throws(()=>allocate([{bookingNo:10,paxTotal:1,pickupTime:'09:00'}],[]),/no active vehicles/);
-assert.throws(()=>allocate([{bookingNo:11,paxTotal:0,pickupTime:'09:00'}],vehicles),/invalid passenger count/);
+assert.ok(end > brace, 'allocator function must have balanced braces');
+const sandbox = {};
+vm.runInNewContext(html.slice(start, end) + '; this.allocateDispatchGroups = allocateDispatchGroups;', sandbox);
+const allocate = sandbox.allocateDispatchGroups;
+const vehicles = [{id:'v1',capacity:8},{id:'v2',capacity:12},{id:'v3',capacity:20}];
+const bookings = [
+ {bookingNo:1,paxTotal:7,pickupTime:'09:30'},
+ {bookingNo:2,paxTotal:5,pickupTime:'09:00'},
+ {bookingNo:3,paxTotal:3,pickupTime:'08:30'},
+ {bookingNo:4,paxTotal:4,pickupTime:'09:15'}
+];
+const groups = allocate(bookings, vehicles);
+assert.equal(groups.length, 2);
+assert.ok(groups.every(g => g.pax <= g.vehicle.capacity));
+assert.deepEqual(groups.flatMap(g => g.bookings.map(b => b.bookingNo)).sort((a,b)=>a-b), [1,2,3,4]);
+assert.ok(groups.every(g => g.bookings.every((b,i,a) => i===0 || a[i-1].pickupTime <= b.pickupTime)));
+assert.throws(() => allocate([{bookingNo:9,paxTotal:13,pickupTime:'09:00'}], vehicles), /السعة المتاحة لا تكفي/);
+assert.throws(() => allocate([{bookingNo:11,paxTotal:0,pickupTime:'09:00'}], vehicles), /عدد ركاب غير صحيح/);
+const manyVehicles = Array.from({length:21}, (_,i)=>({id:'x'+i,capacity:1}));
+const manyBookings = manyVehicles.map((v,i)=>({bookingNo:i+1,paxTotal:1,pickupTime:'09:00'}));
+assert.throws(() => allocate(manyBookings, manyVehicles), /تجاوز الحد الآمن/);
 console.log('dispatch allocation tests passed');
