@@ -106,7 +106,7 @@ async function loadRemoteData(){
  sb.from('hotels').select('*,areas(name)').eq('is_active',true).order('name'),
  sb.from('areas').select('*').order('sort_order'),
  sb.from('trips').select('*,boats(name)').order('trip_date',{ascending:false}),
- sb.from('bookings').select('*,trips(trip_date,boats(name)),offices(id,name),hotels(id,name,latitude,longitude,geocode_status),clients(full_name,phone)').order('booking_no',{ascending:false}),
+ sb.from('bookings').select('*,trips(trip_date,boats(name)),offices(id,name),hotels(id,name,latitude,longitude,geocode_status),reception:hotel_receptions(id,name,latitude,longitude,geocode_status,is_active),clients(full_name,phone)').order('booking_no',{ascending:false}),
  sb.from('transfers').select('*,trips(trip_date),bookings(booking_no,offices(name)),vehicles(vehicle_name,transfer_companies(name)),hotels:hotels!transfers_pickup_hotel_id_fkey(name,areas(name))').order('pickup_time'),
  sb.from('inventory_items').select('*').eq('is_active',true).order('sku'),
  sb.from('inventory_movements').select('*').order('created_at',{ascending:false}),
@@ -129,7 +129,7 @@ async function loadRemoteData(){
  db.transferCompanies=transferCompanies;
  db.externalBoatCompanies=externalBoatResult.data||[];
  db.boats=boats.map(b=>({id:b.id,name:b.name,capacity:Number(b.licensed_capacity||0),crew:Number(b.crew_count||0),dispatchPriority:Number(b.dispatch_priority||999)})).sort((a,b)=>a.dispatchPriority-b.dispatchPriority||a.name.localeCompare(b.name,'en'));db.offices=offices;db.hotels=hotels;db.areas=areas;db.trips=trips;
- db.bookings=bookings.map(b=>({dbId:b.id,tripId:b.trip_id||'',bookingNo:b.booking_no,id:'SC-'+b.booking_no,office:b.offices?.name||'',officeId:b.office_id||'',hotel:b.hotels?.name||'',hotelId:b.hotel_id||'',hotelLatitude:b.hotels?.latitude??null,hotelLongitude:b.hotels?.longitude??null,hotelGeocodeStatus:b.hotels?.geocode_status||'pending',clientId:b.client_id||'',clientName:b.clients?.full_name||b.client_name||'',adult:b.adults,child:b.children,infant:b.infants,complimentary:Number(b.complimentary_count||0),paxTotal:b.adults+b.children+b.infants+Number(b.complimentary_count||0),boat:b.trips?.boats?.name||'',status:b.status==='confirmed'?'مؤكد':b.status==='pending'?'مراجعة':b.status,date:b.trips?.trip_date||'',price:Number(b.unit_price||0),currency:b.currency,phone:b.client_phone||'',language:b.customer_language||'en',pickupTime:b.pickup_time||'',clientName:''}));
+ db.bookings=bookings.map(b=>({dbId:b.id,tripId:b.trip_id||'',bookingNo:b.booking_no,id:'SC-'+b.booking_no,office:b.offices?.name||'',officeId:b.office_id||'',hotel:b.hotels?.name||'',hotelId:b.hotel_id||'',hotelLatitude:b.hotels?.latitude??null,hotelLongitude:b.hotels?.longitude??null,hotelGeocodeStatus:b.hotels?.geocode_status||'pending',receptionId:b.reception_id||'',receptionName:b.reception?.name||'',receptionLatitude:b.reception?.latitude??null,receptionLongitude:b.reception?.longitude??null,receptionGeocodeStatus:b.reception?.geocode_status||'pending',receptionActive:!!b.reception?.is_active,clientId:b.client_id||'',clientName:b.clients?.full_name||b.client_name||'',adult:b.adults,child:b.children,infant:b.infants,complimentary:Number(b.complimentary_count||0),paxTotal:b.adults+b.children+b.infants+Number(b.complimentary_count||0),boat:b.trips?.boats?.name||'',status:b.status==='confirmed'?'مؤكد':b.status==='pending'?'مراجعة':b.status,date:b.trips?.trip_date||'',price:Number(b.unit_price||0),currency:b.currency,phone:b.client_phone||'',language:b.customer_language||'en',pickupTime:b.pickup_time||'',clientName:''}));
  db.transfers=transfers.map(t=>({id:t.id,bookingId:t.booking_id||'',bookingNo:t.bookings?.booking_no||'',office:t.bookings?.offices?.name||'',trip:t.trips?.trip_date||'',company:t.vehicles?.transfer_companies?.name||'',vehicle:t.vehicles?.vehicle_name||'',hotel:t.hotels?.name||'',area:t.hotels?.areas?.name||'غير محددة المنطقة',pickupTime:t.pickup_time||'',pax:t.passenger_count,cost:0,kind:t.direction==='outbound'?'ذهاب':t.direction==='return'?'عودة':'ذهاب وعودة',status:t.status}));
  db.inventoryItems=items.map(i=>({id:i.id,code:i.sku,name:i.name,unit:i.unit,minQty:Number(i.min_qty||0)}));
  db.inventoryMoves=moves.map(m=>({id:m.id,itemId:m.item_id,kind:({receipt:'استلام',issue:'صرف',return:'مرتجع',adjustment:'تسوية جرد'})[m.movement_type]||m.movement_type,qty:Number(m.quantity),reference:m.reference||'',party:m.party||'',note:m.notes||'',at:m.created_at}));
@@ -177,8 +177,10 @@ async function generateDispatchSuggestions(tripId){
   if(!active.length)throw new Error('لا توجد عربيات نشطة بسعات صحيحة. أضف العربيات من إدارة الأسطول أولاً.');
   const bookings=(db.bookings||[]).filter(b=>b.tripId===tripId&&b.status==='مؤكد');
   if(!bookings.length)throw new Error('لا توجد حجوزات مؤكدة في الرحلة.');
-  const invalid=bookings.filter(b=>!b.hotelId||b.hotelGeocodeStatus!=='verified'||b.hotelLatitude===null||b.hotelLongitude===null||!Number.isFinite(Number(b.hotelLatitude))||!Number.isFinite(Number(b.hotelLongitude))||!String(b.pickupTime||'').trim());
-  if(invalid.length)throw new Error('لا يمكن إنشاء المسارات: '+invalid.length+' حجز مؤكد يحتاج اعتماد إحداثيات الفندق واستكمال موعد البيك أب. أرقام الحجوزات: '+invalid.map(b=>b.bookingNo).join('، '));
+  const invalid=bookings.filter(b=>!b.hotelId||!String(b.pickupTime||'').trim()||
+   (b.receptionId?(!b.receptionActive||b.receptionGeocodeStatus!=='verified'||b.receptionLatitude===null||b.receptionLongitude===null):
+    (b.hotelGeocodeStatus!=='verified'||b.hotelLatitude===null||b.hotelLongitude===null)));
+  if(invalid.length)throw new Error('لا يمكن إنشاء المسارات: '+invalid.length+' حجز مؤكد يحتاج اعتماد موقع الفندق/الاستقبال واستكمال موعد البيك أب. أرقام الحجوزات: '+invalid.map(b=>b.bookingNo).join('، '));
   const sorted=bookings.slice().sort((a,b)=>String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo));
   const groups=[];
   for(const b of sorted){
@@ -187,28 +189,43 @@ async function generateDispatchSuggestions(tripId){
    if(!g){const used=new Set(groups.map(x=>x.vehicle.id));const v=active.find(x=>!used.has(x.id)&&Number(x.capacity)>=pax);if(!v)throw new Error('السعة المتاحة لا تكفي لتوزيع كل الحجوزات دون تجاوز سعة أي عربية. الحجز '+b.bookingNo+' يحتاج '+pax+' مقاعد.');g={vehicle:v,pax:0,bookings:[]};groups.push(g);}
    g.pax+=pax;g.bookings.push(b);
   }
+  async function getRoad(stops){
+   const coords=stops.map(h=>h.lon+','+h.lat).join(';');
+   if(stops.length===1)return {geometry:{type:'LineString',coordinates:[[stops[0].lon,stops[0].lat],[stops[0].lon,stops[0].lat]]},distance:0,duration:0};
+   const response=await fetch('https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false',{headers:{'Accept':'application/json'}});
+   if(!response.ok)throw new Error('خدمة حساب الطرق غير متاحة حالياً (HTTP '+response.status+'). لم يتم حفظ أي مقترح.');
+   const data=await response.json();if(data.code!=='Ok'||!data.routes?.[0]?.geometry)throw new Error('تعذر حساب مسار إحدى مجموعات العربيات: '+(data.message||data.code||'خطأ غير معروف'));
+   return {geometry:data.routes[0].geometry,distance:Math.round(data.routes[0].distance),duration:Math.round(data.routes[0].duration)};
+  }
   const routes=[];
   for(const g of groups){
-   const hotels=[];for(const b of g.bookings){if(!hotels.some(h=>h.id===b.hotelId))hotels.push({id:b.hotelId,lat:Number(b.hotelLatitude),lon:Number(b.hotelLongitude)});}
-   let geometry,distance=0,duration=0;
-   if(hotels.length===1){geometry={type:'LineString',coordinates:[[hotels[0].lon,hotels[0].lat],[hotels[0].lon,hotels[0].lat]]};}
-   else{
-    const coords=hotels.map(h=>h.lon+','+h.lat).join(';');
-    const url='https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false';
-    const response=await fetch(url,{headers:{'Accept':'application/json'}});
-    if(!response.ok)throw new Error('خدمة حساب الطرق غير متاحة حالياً (HTTP '+response.status+'). لم يتم حفظ أي مقترح.');
-    const data=await response.json();if(data.code!=='Ok'||!data.routes?.[0]?.geometry)throw new Error('تعذر حساب مسار إحدى مجموعات العربيات: '+(data.message||data.code||'خطأ غير معروف'));
-    geometry=data.routes[0].geometry;distance=Math.round(data.routes[0].distance);duration=Math.round(data.routes[0].duration);
+   const stops=[];
+   for(const b of g.bookings){
+    const key=b.receptionId?'r:'+b.receptionId:'h:'+b.hotelId;
+    if(!stops.some(h=>h.key===key))stops.push({key,lat:Number(b.receptionId?b.receptionLatitude:b.hotelLatitude),lon:Number(b.receptionId?b.receptionLongitude:b.hotelLongitude)});
    }
-   routes.push({vehicle_id:g.vehicle.id,booking_ids:g.bookings.map(b=>b.dbId),ordered_hotel_ids:hotels.map(h=>h.id),geometry,distance_m:distance,duration_s:duration,passenger_total:g.pax,capacity_snapshot:Number(g.vehicle.capacity)});
+   const outbound=await getRoad(stops), reversed=stops.slice().reverse(), back=await getRoad(reversed);
+   routes.push({vehicle_id:g.vehicle.id,booking_ids:g.bookings.map(b=>b.dbId),
+    outbound_stop_keys:stops.map(h=>h.key),return_stop_keys:reversed.map(h=>h.key),
+    outbound_geometry:outbound.geometry,return_geometry:back.geometry,
+    outbound_distance_m:outbound.distance,outbound_duration_s:outbound.duration,
+    return_distance_m:back.distance,return_duration_s:back.duration,
+    passenger_total:g.pax,capacity_snapshot:Number(g.vehicle.capacity)});
   }
-  const saved=await sb.rpc('create_multi_vehicle_dispatch_suggestions',{p_trip_id:tripId,p_routes:routes});
+  const saved=await sb.rpc('create_reception_dispatch_round_trip',{p_trip_id:tripId,p_routes:routes});
   if(saved.error)throw saved.error;
-  toast('تم حفظ '+routes.length+' مقترح مسار كمسودات للمراجعة. لم يتم اعتمادها أو بدء التنفيذ.');
+  toast('تم حفظ مقترحات الذهاب والعودة كمسودات للمراجعة. لم يتم اعتمادها أو بدء التنفيذ.');
   await refreshRemote();
  }catch(err){toast('تعذر إنشاء مقترحات التوزيع: '+(err.message||err));}
  finally{if(button&&button.isConnected)button.disabled=false;}
 }
+async function approveDispatchPlan(planId){
+ if(!['manager','operations'].includes(currentRole)){toast('اعتماد المسارات متاح للمدير والتشغيل فقط');return;}
+ if(!confirm('تأكيد اعتماد مساري الذهاب والعودة وتكليف العربيات؟'))return;
+ try{const r=await sb.rpc('approve_reception_aware_dispatch_route_plan',{p_plan_id:planId});if(r.error)throw r.error;toast('تم اعتماد الذهاب والعودة وتثبيت التكليفات.');await refreshRemote();}
+ catch(err){toast('تعذر اعتماد المسار: '+(err.message||err));}
+}
+
 function render(){
 const app=document.getElementById('app');const titles={home:'لوحة القيادة',bookings:'إدارة الحجوزات',clients:'إدارة العملاء',invoices:'الفواتير',accounts:'حسابات المكاتب',cashbox:'الخزنة والتسليم',inbox:'صندوق رسائل واتساب',operations:'التشغيل والمراكب',inventory:'إدارة المخازن',transfers:'توزيع الترانسفير',collections:'التحصيلات المالية',expenses:'المصروفات التشغيلية',reports:'التقارير والمؤشرات',settings:'إعدادات النظام'};
 document.getElementById('topTitle').textContent=titles[page];
