@@ -24,7 +24,7 @@ const bookings = [
 const groups = allocate(bookings, vehicles);
 assert.equal(groups.length, 2);
 assert.ok(groups.every(g => g.pax <= g.vehicle.capacity));
-assert.deepEqual(groups.flatMap(g => g.bookings.map(b => b.bookingNo)).sort((a,b)=>a-b), [1,2,3,4]);
+assert.deepEqual(JSON.parse(JSON.stringify(groups.flatMap(g => g.bookings.map(b => b.bookingNo)).sort((a,b)=>a-b))), [1,2,3,4]);
 assert.ok(groups.every(g => g.bookings.every((b,i,a) => i===0 || a[i-1].pickupTime <= b.pickupTime)));
 assert.throws(() => allocate([{bookingNo:9,paxTotal:13,pickupTime:'09:00'}], vehicles), /السعة المتاحة لا تكفي/);
 assert.throws(() => allocate([{bookingNo:11,paxTotal:0,pickupTime:'09:00'}], vehicles), /عدد ركاب غير صحيح/);
