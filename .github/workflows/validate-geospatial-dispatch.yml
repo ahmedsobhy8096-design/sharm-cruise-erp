@@ -243,6 +243,10 @@ jobs:
           assert "array_position(v_stop_keys,v_key)" in reception_rpc
           assert "outbound_stop_keys:r.outboundStopKeys" in html
           assert "approve_reception_aware_dispatch_route_plan" in html
+          duplicate_guard = Path("supabase/migrations/20270102091500_guard_duplicate_reception_dispatch_assignments.sql").read_text(encoding="utf-8")
+          assert "لا يمكن توزيع الحجز على أكثر من سيارة" in duplicate_guard
+          assert "السيارة مكررة في المقترح" in duplicate_guard
+
 
 
 
