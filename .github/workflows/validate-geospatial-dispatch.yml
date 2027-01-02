@@ -225,6 +225,11 @@ jobs:
           assert "receptionForm.elements.receptionId.value" in reception_map
           assert "اختيار يدوي من الخريطة" in reception_map
           assert "نقطة استقبال معتمدة" in reception_map
+          reception_submit = html.split("const receptionGeoForm=document.getElementById('receptionGeoForm');", 1)[1].split("const tr=document.getElementById('transferForm');", 1)[0]
+          assert "r.id===x.receptionId&&r.is_active" in reception_submit
+          assert "if(!String(x.source||'').trim())" in reception_submit
+          assert ".eq('is_active',true).select('id').maybeSingle()" in reception_submit
+          assert "lat < -90||lat > 90||lng < -180||lng > 180" in html
           assert "function selectReceptionForGeo(id)" in html
           assert "مراجعة النقطة" in html
           assert "r.geocode_source||'—'" in html
