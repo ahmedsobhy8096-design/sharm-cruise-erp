@@ -84,5 +84,8 @@ jobs:
           assert "coalesce(b.complimentary_count,0)" in single_route
           assert "route_plan_id is null" in single_route
           assert "set status=''cancelled''" in single_route
+          assert "routePlanId:t.route_plan_id||''" in html
+          assert ".filter(t=>['planned','assigned','picked_up','completed'].includes(t.status))" in html
+          assert "تكليفات الترانسفير الحالية" in html
           print("Dispatch data, stop-order, return assignments, complimentary capacity, approval and no-fixed-return-time checks passed")
           PY
