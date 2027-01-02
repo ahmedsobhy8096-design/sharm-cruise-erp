@@ -167,6 +167,48 @@ function groupMoney(rows,key,valueKey){return rows.reduce((a,r)=>{const k=r[key]
 function formatMoneyGroups(groups){const entries=Object.entries(groups);return entries.length?entries.map(([k,v])=>money(v)+' '+k).join(' · '):'0';}
 function metric(label,value,sub){return `<div class="card metric"><div class="label">${label}</div><strong>${value}</strong><small>${sub}</small></div>`}
 function tableBookings(){return db.bookings.map(b=>`<tr><td><b>${b.id}</b></td><td>${b.office}</td><td>${b.hotel}</td><td>${b.adult}/${b.child}/${b.infant}</td><td>${b.boat||'غير محدد'}</td><td><span class="pill ${b.status==='مراجعة'?'warn':''}">${b.status}</span></td><td>${b.date}</td><td>${b.pickupTime||'غير محدد'}</td><td>${b.hasCollection?money(b.collectionAmount)+' '+b.collectionCurrency:'لا يوجد'}</td><td><button class="btn light" ${b.phone?'':'disabled'} onclick="openWhatsApp('${b.id}')">فتح واتساب</button></td></tr>`).join('')}
+async function generateDispatchSuggestions(tripId){
+ if(!['manager','operations'].includes(currentRole)){toast('توليد مقترحات التوزيع متاح للمدير والتشغيل فقط');return;}
+ const trip=(db.trips||[]).find(t=>t.id===tripId&&t.status==='scheduled');
+ if(!trip){toast('الرحلة غير موجودة أو غير مجدولة');return;}
+ const button=document.getElementById('dispatch-'+tripId);if(button)button.disabled=true;
+ try{
+  const active=(db.vehicles||[]).filter(v=>v.active&&Number.isInteger(Number(v.capacity))&&Number(v.capacity)>0).sort((a,b)=>Number(b.capacity)-Number(a.capacity));
+  if(!active.length)throw new Error('لا توجد عربيات نشطة بسعات صحيحة. أضف العربيات من إدارة الأسطول أولاً.');
+  const bookings=(db.bookings||[]).filter(b=>b.tripId===tripId&&b.status==='مؤكد');
+  if(!bookings.length)throw new Error('لا توجد حجوزات مؤكدة في الرحلة.');
+  const invalid=bookings.filter(b=>!b.hotelId||b.hotelGeocodeStatus!=='verified'||b.hotelLatitude===null||b.hotelLongitude===null||!Number.isFinite(Number(b.hotelLatitude))||!Number.isFinite(Number(b.hotelLongitude))||!String(b.pickupTime||'').trim());
+  if(invalid.length)throw new Error('لا يمكن إنشاء المسارات: '+invalid.length+' حجز مؤكد يحتاج اعتماد إحداثيات الفندق واستكمال موعد البيك أب. أرقام الحجوزات: '+invalid.map(b=>b.bookingNo).join('، '));
+  const sorted=bookings.slice().sort((a,b)=>String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo));
+  const groups=[];
+  for(const b of sorted){
+   const pax=Number(b.paxTotal||0);if(pax<1)throw new Error('عدد ركاب غير صحيح في الحجز '+b.bookingNo);
+   let g=groups.find(x=>x.pax+pax<=Number(x.vehicle.capacity));
+   if(!g){const used=new Set(groups.map(x=>x.vehicle.id));const v=active.find(x=>!used.has(x.id)&&Number(x.capacity)>=pax);if(!v)throw new Error('السعة المتاحة لا تكفي لتوزيع كل الحجوزات دون تجاوز سعة أي عربية. الحجز '+b.bookingNo+' يحتاج '+pax+' مقاعد.');g={vehicle:v,pax:0,bookings:[]};groups.push(g);}
+   g.pax+=pax;g.bookings.push(b);
+  }
+  const routes=[];
+  for(const g of groups){
+   const hotels=[];for(const b of g.bookings){if(!hotels.some(h=>h.id===b.hotelId))hotels.push({id:b.hotelId,lat:Number(b.hotelLatitude),lon:Number(b.hotelLongitude)});}
+   let geometry,distance=0,duration=0;
+   if(hotels.length===1){geometry={type:'LineString',coordinates:[[hotels[0].lon,hotels[0].lat],[hotels[0].lon,hotels[0].lat]]};}
+   else{
+    const coords=hotels.map(h=>h.lon+','+h.lat).join(';');
+    const url='https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=false';
+    const response=await fetch(url,{headers:{'Accept':'application/json'}});
+    if(!response.ok)throw new Error('خدمة حساب الطرق غير متاحة حالياً (HTTP '+response.status+'). لم يتم حفظ أي مقترح.');
+    const data=await response.json();if(data.code!=='Ok'||!data.routes?.[0]?.geometry)throw new Error('تعذر حساب مسار إحدى مجموعات العربيات: '+(data.message||data.code||'خطأ غير معروف'));
+    geometry=data.routes[0].geometry;distance=Math.round(data.routes[0].distance);duration=Math.round(data.routes[0].duration);
+   }
+   routes.push({vehicle_id:g.vehicle.id,booking_ids:g.bookings.map(b=>b.dbId),ordered_hotel_ids:hotels.map(h=>h.id),geometry,distance_m:distance,duration_s:duration,passenger_total:g.pax,capacity_snapshot:Number(g.vehicle.capacity)});
+  }
+  const saved=await sb.rpc('create_multi_vehicle_dispatch_suggestions',{p_trip_id:tripId,p_routes:routes});
+  if(saved.error)throw saved.error;
+  toast('تم حفظ '+routes.length+' مقترح مسار كمسودات للمراجعة. لم يتم اعتمادها أو بدء التنفيذ.');
+  await refreshRemote();
+ }catch(err){toast('تعذر إنشاء مقترحات التوزيع: '+(err.message||err));}
+ finally{if(button&&button.isConnected)button.disabled=false;}
+}
 function render(){
 const app=document.getElementById('app');const titles={home:'لوحة القيادة',bookings:'إدارة الحجوزات',clients:'إدارة العملاء',invoices:'الفواتير',accounts:'حسابات المكاتب',cashbox:'الخزنة والتسليم',inbox:'صندوق رسائل واتساب',operations:'التشغيل والمراكب',inventory:'إدارة المخازن',transfers:'توزيع الترانسفير',collections:'التحصيلات المالية',expenses:'المصروفات التشغيلية',reports:'التقارير والمؤشرات',settings:'إعدادات النظام'};
 document.getElementById('topTitle').textContent=titles[page];
@@ -239,6 +281,7 @@ if(page==='transfers'){
  if(!activeVehicles.length)readinessIssues.push('لا توجد عربية نشطة؛ أضف عربية من نموذج الأسطول قبل التوزيع.');
  if(gpsHotels.length<activeHotels.length)readinessIssues.push((activeHotels.length-gpsHotels.length)+' فندق نشط بدون إحداثيات GPS؛ لا يدخل في تخطيط مسار جغرافي موثوق.');
  if(missingPickup)readinessIssues.push(missingPickup+' حجوزات بدون موعد بيك أب؛ راجعها قبل تجهيز كشف السائقين.');
+ html+='<div class="card section"><h3>إنشاء مقترحات توزيع متعددة العربيات</h3><p class="muted">النظام يراجع الحجوزات المؤكدة فقط، ويقسم الركاب على العربيات النشطة حسب السعة، ثم يحسب مسار الطرق بترتيب مواعيد البيك أب. الحفظ ينتج مقترحات غير معتمدة؛ الاعتماد والتنفيذ يظلان خطوة منفصلة.</p><div class="tablewrap"><table><tr><th>الرحلة</th><th>الحجوزات المؤكدة</th><th>الركاب</th><th>التحقق</th><th>الإجراء</th></tr>'+((db.trips||[]).filter(t=>t.status==='scheduled').map(t=>{const bs=(db.bookings||[]).filter(b=>b.tripId===t.id&&b.status==='مؤكد');const bad=bs.filter(b=>b.hotelGeocodeStatus!=='verified'||b.hotelLatitude===null||b.hotelLongitude===null||!String(b.pickupTime||'').trim()).length;const pax=bs.reduce((n,b)=>n+Number(b.paxTotal||0),0);const can=bs.length>0&&bad===0&&activeVehicles.length>0;return '<tr><td>'+escapeHtml(t.trip_date||'—')+'</td><td>'+bs.length+'</td><td>'+pax+'</td><td>'+(bad?bad+' بيانات ناقصة':!bs.length?'لا توجد حجوزات مؤكدة':!activeVehicles.length?'لا توجد عربيات نشطة':'البيانات الأساسية مكتملة')+'</td><td><button class="btn gold" id="dispatch-'+t.id+'" type="button" '+(can?'':'disabled')+' onclick="generateDispatchSuggestions(\''+t.id+'\')">حساب المسارات وحفظ المقترحات</button></td></tr>';}).join('')||'<tr><td colspan="5">لا توجد رحلات مجدولة حالياً.</td></tr>')+'</table></div><div class="footnote">حساب المسافة والزمن يستخدم خدمة OSRM العامة؛ راجع المسار ميدانياً قبل اعتماده. إذا كانت الإحداثيات أو مواعيد الالتقاط ناقصة، يتوقف التوليد بدلاً من تخمينها.</div></div>';
  html+='<div class="card section"><h3>جاهزية التوزيع حسب الرحلة</h3><p class="muted">الحجوزات المؤكدة فقط تدخل في فحص المسارات. الرحلات المكتملة أو الحجوزات الملغاة لا تدخل في التوزيع الجديد.</p><div class="tablewrap"><table><tr><th>تاريخ الرحلة</th><th>الحجوزات المؤكدة</th><th>الركاب</th><th>فنادق بلا GPS معتمد</th><th>بيك أب ناقص</th><th>سعة العربيات النشطة</th><th>حالة التجهيز</th></tr>'+((db.trips||[]).filter(t=>t.status==='scheduled').map(t=>{const bs=(db.bookings||[]).filter(b=>b.tripId===t.id&&b.status==='مؤكد');const pax=bs.reduce((n,b)=>n+Number(b.paxTotal||0),0);const noGps=bs.filter(b=>b.hotelGeocodeStatus!=='verified'||b.hotelLatitude===null||b.hotelLongitude===null).length;const noPickup=bs.filter(b=>!String(b.pickupTime||'').trim()).length;const ready=bs.length>0&&noGps===0&&noPickup===0&&activeVehicles.length>0&&pax<=activeVehicles.reduce((n,v)=>n+Number(v.capacity||0),0);return '<tr><td>'+escapeHtml(t.trip_date||'—')+'</td><td>'+bs.length+'</td><td>'+pax+'</td><td>'+noGps+'</td><td>'+noPickup+'</td><td>'+activeVehicles.reduce((n,v)=>n+Number(v.capacity||0),0)+'</td><td><span class="pill '+(ready?'':'warn')+'">'+(ready?'جاهزة لمراجعة المسارات':'تحتاج استكمال بيانات')+'</span></td></tr>';}).join('')||'<tr><td colspan="7">لا توجد رحلات مجدولة حالياً.</td></tr>')+'</table></div><div class="footnote">الجاهزية هنا فحص بيانات وسعة إجمالية فقط، وليست توزيعاً معتمداً. يجب احتساب سعة كل عربية ومسارها قبل الحفظ.</div></div>';
  html+='<div class="card section"><h3>فحص جاهزية التوزيع قبل التشغيل</h3><div class="grid">'+metric('فنادق نشطة بإحداثيات',gpsHotels.length+' / '+activeHotels.length,'من بيانات الفنادق الحالية')+metric('حجوزات بلا موعد بيك أب',missingPickup,'تحتاج استكمال الموعد')+metric('عربيات قابلة للتوزيع',activeVehicles.length,'العربيات النشطة فقط')+'</div><div class="notice" style="margin-top:12px">'+(readinessIssues.length?'<b>التوزيع الجغرافي غير جاهز بالكامل:</b><ul>'+readinessIssues.map(x=>'<li>'+escapeHtml(x)+'</li>').join('')+'</ul>':'<b>البيانات الأساسية جاهزة مبدئياً.</b> راجع المسارات المقترحة يدوياً قبل اعتمادها.')+'<div style="margin-top:7px">الفحص لا ينشئ حجوزات أو مشاوير تلقائياً، ولا يعتمد أي مسار من نفسه.</div></div></div>';
  html+='<div class="two section"><div class="card"><h3>إضافة عربية للأسطول</h3><p class="muted">بيانات العربية بتتسجل مرة واحدة، وتقدر توقفها أو ترجع تشغلها في أي وقت.</p><form id="fleetVehicleForm"><div class="formgrid"><div class="field"><label>شركة النقل</label><input name="company" required placeholder="اسم الشركة"></div><div class="field"><label>اسم / كود العربية</label><input name="vehicle" required placeholder="مثال: فان 01"></div><div class="field"><label>رقم اللوحة</label><input name="plate"></div><div class="field"><label>سعة الركاب</label><input name="capacity" type="number" min="1" max="100" required></div><div class="field"><label>اسم السائق</label><input name="driver"></div><div class="field"><label>موبايل السائق</label><input name="phone" inputmode="tel"></div></div><div class="field"><label>ملاحظات</label><input name="notes"></div><div class="actions"><button class="btn gold" type="submit">إضافة العربية</button></div></form></div>';
