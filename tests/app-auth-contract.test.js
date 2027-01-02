@@ -24,6 +24,13 @@ assert.ok(pickupMigration.includes('alter table public.bookings alter column pic
 assert.ok(pickupMigration.includes("nullif(btrim(p->>'pickup_time'),'') is null"),'Atomic booking RPC must reject missing pickup time');
 has("if(f.dataset.submitting==='1')return",'Duplicate booking submissions must be blocked in the UI');
 has("sb.rpc('create_booking_atomic'",'Booking creation must use the atomic database RPC');
+has('name="requestId" value="${crypto.randomUUID()}"','Each booking form must carry a unique request idempotency key');
+has('request_id:x.requestId','The booking RPC must receive the same idempotency key');
+const idempotencyMigration=fs.readFileSync('supabase/migrations/20270102040000_make_booking_creation_idempotent.sql','utf8');
+assert.ok(idempotencyMigration.includes('bookings_request_id_uidx'),'Database must enforce unique booking request ids');
+assert.ok(idempotencyMigration.includes('pg_advisory_xact_lock(hashtextextended(v_request_id::text,0))'),'Concurrent retries must serialize on the request id');
+assert.ok(idempotencyMigration.includes('if found then return v_no; end if;'),'A repeated request must return the existing booking instead of creating another');
+
 has("client_id:null,client_name:null",'Customer name must not be sent or stored from the booking form');
 assert.ok(!html.includes("field('اسم العميل','clientName'"),'Customer name field must not be rendered');
 has("request_payment_reversal",'Accounts refund requests must use the approval workflow');
