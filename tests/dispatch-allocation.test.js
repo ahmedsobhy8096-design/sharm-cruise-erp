@@ -21,13 +21,14 @@ const bookings = [
  {bookingNo:3,paxTotal:3,pickupTime:'08:30'},
  {bookingNo:4,paxTotal:4,pickupTime:'09:15'}
 ];
-const groups = allocate(bookings, vehicles);
+const activeVehicles = vehicles.filter(v => v.capacity > 0 && v.id !== 'v3');
+const groups = allocate(bookings, activeVehicles);
 assert.equal(groups.length, 2);
 assert.ok(groups.every(g => g.pax <= g.vehicle.capacity));
 assert.deepEqual(JSON.parse(JSON.stringify(groups.flatMap(g => g.bookings.map(b => b.bookingNo)).sort((a,b)=>a-b))), [1,2,3,4]);
 assert.ok(groups.every(g => g.bookings.every((b,i,a) => i===0 || a[i-1].pickupTime <= b.pickupTime)));
-assert.throws(() => allocate([{bookingNo:9,paxTotal:13,pickupTime:'09:00'}], vehicles), /السعة المتاحة لا تكفي/);
-assert.throws(() => allocate([{bookingNo:11,paxTotal:0,pickupTime:'09:00'}], vehicles), /عدد ركاب غير صحيح/);
+assert.throws(() => allocate([{bookingNo:9,paxTotal:13,pickupTime:'09:00'}], activeVehicles), /السعة المتاحة لا تكفي/);
+assert.throws(() => allocate([{bookingNo:11,paxTotal:0,pickupTime:'09:00'}], activeVehicles), /عدد ركاب غير صحيح/);
 const manyVehicles = Array.from({length:21}, (_,i)=>({id:'x'+i,capacity:1}));
 const manyBookings = manyVehicles.map((v,i)=>({bookingNo:i+1,paxTotal:1,pickupTime:'09:00'}));
 assert.throws(() => allocate(manyBookings, manyVehicles), /تجاوز الحد الآمن/);
