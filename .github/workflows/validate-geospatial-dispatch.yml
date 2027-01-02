@@ -233,6 +233,16 @@ jobs:
           assert "returnReceptionIds" in route_preview
           save_guard = html.split("async function saveSuggestedDispatchRoute(){", 1)[1].split("async function approveDispatchRoutePlan", 1)[0]
           assert "الحفظ والاعتماد متوقفان لحين ترقية دوال قاعدة البيانات" in save_guard
+          reception_rpc = Path("supabase/migrations/20270102090000_add_reception_aware_round_trip_dispatch_rpcs.sql").read_text(encoding="utf-8")
+          assert "ordered_stop_keys" in reception_rpc
+          assert "create_reception_aware_multi_vehicle_round_trip_dispatch_suggestions" in reception_rpc
+          assert "approve_reception_aware_dispatch_route_plan" in reception_rpc
+          assert "r.geocode_status<>'verified'" in reception_rpc
+          assert "t.reception_id is distinct from b.reception_id" in reception_rpc
+          assert "array_position(v_stop_keys,v_key)" in reception_rpc
+          assert "outbound_stop_keys:r.outboundStopKeys" in html
+          assert "approve_reception_aware_dispatch_route_plan" in html
+
 
 
           print("Reception stop identity schema and transfer-to-booking reception consistency checks passed")
