@@ -193,6 +193,11 @@ jobs:
           assert "requestExternalBoatHandoff" in html
           assert "approveExternalBoatHandoff" in html
           assert "external_boat_handoffs" in html
+          assert "printExternalHandoffSituation" in html
+          external_print = html.split("function printExternalHandoffSituation(id){", 1)[1].split("async function rejectIntakeCase", 1)[0]
+          assert "c.hotel" in external_print and "c.phone" in external_print
+          assert "c.office" not in external_print and "office_name" not in external_print and "rawSummary" not in external_print
+          assert "طباعة Situation خارجية (بدون اسم المكتب)" in html
           assert "order('dispatch_priority',{ascending:true,nullsFirst:false})" in html
           assert "requestedPax" in html and "used+requestedPax<=candidate.capacity" in html
           assert "تلقائي حسب الأولوية والسعة المتبقية" in html
