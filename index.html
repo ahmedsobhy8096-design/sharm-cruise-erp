@@ -562,7 +562,7 @@ function pickupMinutes(value){
   return {id:'h:'+h.id,hotelId:h.id,receptionId:null,name:h.name,latitude:Number(h.latitude),longitude:Number(h.longitude),hotel:h};
  };
  const locationByBooking=new Map(bookings.map(b=>[b.dbId,locationForBooking(b)]));
- if([...locationByBooking.values()].some(x=>!x||!Number.isFinite(x.latitude)||!Number.isFinite(x.longitude))){toast('لازم تعتمد إحداثيات كل فندق أو نقطة الاستقبال المرتبطة بالحجز. لن نستخدم إحداثيات الفندق بدل الريسبشن.');return;}
+ if([...locationByBooking.values()].some(x=>!x||!Number.isFinite(x.latitude)||!Number.isFinite(x.longitude)||x.latitude < -90||x.latitude > 90||x.longitude < -180||x.longitude > 180)){toast('لازم تعتمد إحداثيات كل فندق أو نقطة الاستقبال المرتبطة بالحجز. لن نستخدم إحداثيات الفندق بدل الريسبشن.');return;}
  const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0,hotelIds:new Set(),lastHotel:null,lastPickup:null}));
  const clusters=new Map();
  bookings.forEach(b=>{
