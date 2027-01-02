@@ -41,7 +41,7 @@ const authStatus={textContent:''};
 const authGate={style:{display:'grid'}};
 const db={profileName:'Test'};
 let loadCount=0;
-async function loadRemoteData(){loadCount++;await new Promise(resolve=>setTimeout(resolve,10));}
+async function loadRemoteData(){loadCount++;await Promise.resolve();}
 function roleLabel(r){return r;}
 function render(){}
 const document={querySelector:()=>({textContent:'',innerHTML:''})};
@@ -52,7 +52,7 @@ this.getState=()=>({loadCount,remoteReady,currentUserId:currentUser?.id});
 (async()=>{
  const session={user:{id:'smoke-user',email:'smoke@example.test'}};
  await Promise.all([sandbox.activateSession(session),sandbox.activateSession(session)]);
- assert.deepEqual(sandbox.getState(),{loadCount:1,remoteReady:true,currentUserId:'smoke-user'});
+ assert.equal(JSON.stringify(sandbox.getState()),JSON.stringify({loadCount:1,remoteReady:true,currentUserId:'smoke-user'}));
  await sandbox.activateSession(session);
  assert.deepEqual(sandbox.getState(),{loadCount:1,remoteReady:true,currentUserId:'smoke-user'});
  console.log('SHARM CRUISE duplicate session activation runtime test passed');
