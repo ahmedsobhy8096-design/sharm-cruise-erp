@@ -137,5 +137,13 @@ jobs:
           assert "operational_expenses_trip_date_currency_idx" in trip_expense_migration
           assert "مصروفات اليوم" in html
           assert "timezone('Africa/Cairo'" in reconciliation
+          profitability = Path("supabase/migrations/20270102035000_add_trip_profitability_summary.sql").read_text(encoding="utf-8")
+          margin_guard = Path("supabase/migrations/20270102036000_prevent_margin_calculation_for_unpriced_bookings.sql").read_text(encoding="utf-8")
+          assert "trip_profitability_summary" in profitability
+          assert "photo_juice_value" in profitability
+          assert "estimated_ticket_margin" in margin_guard
+          assert "unpriced_pax" in margin_guard
+          assert "غير مكتمل التسعير" in html
+          assert "db.tripProfitability" in html
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
