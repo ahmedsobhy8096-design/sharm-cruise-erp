@@ -160,5 +160,11 @@ jobs:
           assert "30+" in aging and "25-29" in aging and "20-24" in aging and "15-19" in aging and "10-14" in aging
           assert "db.invoiceAging" in html
           assert "عمر الفاتورة" in html
+          pricing_queue = Path("supabase/migrations/20270102039000_add_unbilled_booking_pricing_review_queue.sql").read_text(encoding="utf-8")
+          assert "unbilled_booking_pricing_queue" in pricing_queue
+          assert "security_invoker=true" in pricing_queue
+          assert "not exists(select 1 from public.invoice_items ii where ii.booking_id=b.id)" in pricing_queue
+          assert "db.unbilledPricingQueue" in html
+          assert "مراجعة تسعير الحجوزات قبل الفوترة" in html
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
