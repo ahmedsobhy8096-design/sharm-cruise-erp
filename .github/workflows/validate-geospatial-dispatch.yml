@@ -233,7 +233,7 @@ jobs:
           assert "returnReceptionIds" in route_preview
           save_guard = html.split("async function saveSuggestedDispatchRoute(){", 1)[1].split("async function approveDispatchRoutePlan", 1)[0]
           assert "الحفظ والاعتماد متوقفان لحين ترقية دوال قاعدة البيانات" not in save_guard
-          assert "create_reception_aware_multi_vehicle_round_trip_dispatch_suggestions" in save_guard
+          assert "create_reception_dispatch_round_trip" in save_guard
           reception_rpc = Path("supabase/migrations/20270102090000_add_reception_aware_round_trip_dispatch_rpcs.sql").read_text(encoding="utf-8")
           assert "ordered_stop_keys" in reception_rpc
           assert "create_reception_aware_multi_vehicle_round_trip_dispatch_suggestions" in reception_rpc
@@ -245,7 +245,10 @@ jobs:
           assert "approve_reception_aware_dispatch_route_plan" in html
           duplicate_guard = Path("supabase/migrations/20270102091500_guard_duplicate_reception_dispatch_assignments.sql").read_text(encoding="utf-8")
           assert "لا يمكن توزيع الحجز على أكثر من سيارة" in duplicate_guard
-          assert "السيارة مكررة في المقترح" in duplicate_guard
+          assert "السيارة مكررة في المقترح" in duplicate_guard\n          rpc_rename = Path("supabase/migrations/20270102093000_rename_reception_dispatch_rpc_for_postgres_identifier_limit.sql").read_text(encoding="utf-8")
+          assert "rename to create_reception_dispatch_round_trip" in rpc_rename
+          assert "create_reception_dispatch_round_trip" in html
+
 
 
 
