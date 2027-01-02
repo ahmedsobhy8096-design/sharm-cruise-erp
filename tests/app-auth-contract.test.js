@@ -65,6 +65,6 @@ this.getState=()=>({loadCount,remoteReady,currentUserId:currentUser?.id});
  await Promise.all([sandbox.activateSession(session),sandbox.activateSession(session)]);
  assert.equal(JSON.stringify(sandbox.getState()),JSON.stringify({loadCount:1,remoteReady:true,currentUserId:'smoke-user'}));
  await sandbox.activateSession(session);
- assert.deepEqual(sandbox.getState(),{loadCount:1,remoteReady:true,currentUserId:'smoke-user'});
+ assert.equal(JSON.stringify(sandbox.getState()),JSON.stringify({loadCount:1,remoteReady:true,currentUserId:'smoke-user'}));
  console.log('SHARM CRUISE duplicate session activation runtime test passed');
 })().catch(err=>{console.error(err);process.exitCode=1;});
