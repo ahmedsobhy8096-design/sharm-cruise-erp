@@ -27,3 +27,33 @@ has("approve_payment_reversal",'Manager refund approval must be wired');
 has("create_reception_dispatch_round_trip",'Reception-aware round-trip dispatch must be wired');
 has("approve_reception_aware_dispatch_route_plan",'Route approval must use the guarded RPC');
 console.log('SHARM CRUISE auth, session restore, role, booking, and dispatch contract tests passed');
+
+const start=html.indexOf('async function activateSession(session){');
+const end=html.indexOf('function roleLabel(r)',start);
+assert.ok(start>=0&&end>start,'activateSession function must be present');
+const activationSource=html.slice(start,end).trim();
+const vm=require('node:vm');
+const sandbox={};
+vm.createContext(sandbox);
+vm.runInContext(`
+let currentUser=null,currentRole='manager',remoteReady=false,activationPromise=null,activationUserId=null;
+const authStatus={textContent:''};
+const authGate={style:{display:'grid'}};
+const db={profileName:'Test'};
+let loadCount=0;
+async function loadRemoteData(){loadCount++;await new Promise(resolve=>setTimeout(resolve,10));}
+function roleLabel(r){return r;}
+function render(){}
+const document={querySelector:()=>({textContent:'',innerHTML:''})};
+${activationSource}
+this.activateSession=activateSession;
+this.getState=()=>({loadCount,remoteReady,currentUserId:currentUser?.id});
+`,sandbox);
+(async()=>{
+ const session={user:{id:'smoke-user',email:'smoke@example.test'}};
+ await Promise.all([sandbox.activateSession(session),sandbox.activateSession(session)]);
+ assert.deepEqual(sandbox.getState(),{loadCount:1,remoteReady:true,currentUserId:'smoke-user'});
+ await sandbox.activateSession(session);
+ assert.deepEqual(sandbox.getState(),{loadCount:1,remoteReady:true,currentUserId:'smoke-user'});
+ console.log('SHARM CRUISE duplicate session activation runtime test passed');
+})().catch(err=>{console.error(err);process.exitCode=1;});
