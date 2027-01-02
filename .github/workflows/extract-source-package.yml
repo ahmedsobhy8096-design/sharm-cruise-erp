@@ -58,6 +58,8 @@ jobs:
           node --check /tmp/sharm-cruise-app.js
       - name: Test dispatch capacity allocation
         run: node tests/dispatch-allocation.test.js
+      - name: Test authentication and operational UI contracts
+        run: node tests/app-auth-contract.test.js
       - name: Validate PostgreSQL schema and WhatsApp migration
         env:
           PGPASSWORD: postgres
