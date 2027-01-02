@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12394e">
-<link rel="manifest" href="./manifest.webmanifest?v=20270102-1"><link rel="icon" href="./icon-v2.svg?v=20270102-1" type="image/svg+xml"><link rel="icon" href="./icon-v2.svg?v=20270102-1" sizes="any"><link rel="apple-touch-icon" href="./icon-v2.svg?v=20270102-1" sizes="180x180"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SHARM CRUISE">
+<link rel="manifest" href="./manifest.webmanifest?v=20270102-2"><link rel="icon" href="./icon-v2.svg?v=20270102-2" type="image/svg+xml"><link rel="icon" href="./icon-v2.svg?v=20270102-2" sizes="any"><link rel="apple-touch-icon" href="./icon-v2.svg?v=20270102-2" sizes="180x180"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SHARM CRUISE">
 <title>SHARM CRUISE | Operations ERP</title>
 <style>
 :root{--navy:#17445a;--blue:#286b82;--teal:#6ca9a5;--gold:#c5a66a;--bg:#f4f3ee;--paper:#fffefa;--ink:#183746;--muted:#71818a;--line:#e5e5de;--red:#b75a52;--green:#397c68}
@@ -435,12 +435,12 @@ async function approveDispatchPlan(planId){
  catch(err){toast('تعذر اعتماد المسار: '+(err.message||err));}
 }
 
-let homeDashboardDate=new Date().toLocaleDateString('en-CA');
+const homeToday=new Date();let homeDashboardDate=[homeToday.getFullYear(),String(homeToday.getMonth()+1).padStart(2,'0'),String(homeToday.getDate()).padStart(2,'0')].join('-');
 function render(){
 const app=document.getElementById('app');const titles={home:'لوحة القيادة',bookings:'إدارة الحجوزات',clients:'إدارة العملاء',invoices:'الفواتير',accounts:'حسابات المكاتب',cashbox:'الخزنة والتسليم',inbox:'صندوق رسائل واتساب',operations:'التشغيل والمراكب',inventory:'إدارة المخازن',transfers:'توزيع الترانسفير',collections:'التحصيلات المالية',expenses:'المصروفات التشغيلية',reports:'التقارير والمؤشرات',settings:'إعدادات النظام'};
 document.getElementById('topTitle').textContent=titles[page];
 if(page==='home'){const dayBookings=db.bookings.filter(b=>!homeDashboardDate||b.date===homeDashboardDate);const dayCollections=db.collections.filter(x=>!homeDashboardDate||String(x.receivedAt||'').slice(0,10)===homeDashboardDate);const dayExpenses=db.expenses.filter(x=>!homeDashboardDate||x.trip===homeDashboardDate);let pax=dayBookings.reduce((s,b)=>s+total(b),0),revByCurrency=groupMoney(dayCollections,'currency','amount'),expByCurrency=groupMoney(dayExpenses,'currency','amount');
-app.innerHTML=`<div class="head"><div><h1>مركز القيادة البحرية</h1><p>ملخص التاريخ المختار · الأرقام المالية بنفس العملة دون تحويل</p></div><div class="actions" style="margin:0;align-items:center"><div class="field"><label for="homeDashboardDate">تاريخ التقرير</label><input id="homeDashboardDate" type="date" value="${homeDashboardDate}"></div><button class="btn" onclick="go('bookings')">＋ حجز جديد</button></div></div></div>
+app.innerHTML=`<div class="head"><div><h1>مركز القيادة البحرية</h1><p>ملخص التاريخ المختار · الأرقام المالية بنفس العملة دون تحويل</p></div><div class="actions" style="margin:0;align-items:center"><div class="field"><label for="homeDashboardDate">تاريخ التقرير</label><input id="homeDashboardDate" type="date" value="${homeDashboardDate}"></div><button class="btn" onclick="go('bookings')">＋ حجز جديد</button></div></div>
 <div class="crystal-hero"><div class="hero-copy"><div class="hero-eyebrow">FUTURE FLEET COMMAND · SHARM CRUISE</div><h2>مركز القيادة البحرية<br>لرحلات شرم كروز</h2><p>متابعة الحجوزات والتشغيل والتحصيلات من لوحة واحدة، بتجربة كريستالية عصرية مصممة لتكون واضحة وسريعة على كل الشاشات.</p><div class="hero-status"><span>●</span> لوحة التشغيل جاهزة للمتابعة</div></div><div class="hero-yacht"><div class="glow"></div><div class="orbit"></div><svg viewBox="0 0 620 340" role="img" aria-label="يخت SHARM CRUISE ثلاثي الأبعاد"><defs>
 <linearGradient id="scHull" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#b9f5ff"/><stop offset=".18" stop-color="#276b91"/><stop offset=".48" stop-color="#071d3b"/><stop offset=".82" stop-color="#123e64"/><stop offset="1" stop-color="#020b20"/></linearGradient>
 <linearGradient id="scGlass" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#c5fbff"/><stop offset=".18" stop-color="#236f91"/><stop offset=".5" stop-color="#081c3b"/><stop offset=".78" stop-color="#5a4c9c"/><stop offset="1" stop-color="#07172d"/></linearGradient>
