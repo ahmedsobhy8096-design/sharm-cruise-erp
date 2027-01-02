@@ -336,13 +336,7 @@ const currencyCode=v=>({'جنيه':'EGP','جنيه مصري':'EGP','دولار':
 async function findOrCreateClient(name,phone,hotelId){const clean=String(name||'').trim();if(!clean)return null;const q=await sb.from('clients').select('id').eq('full_name',clean).eq('phone',phone||'').limit(1);if(q.error)throw q.error;if(q.data?.[0])return q.data[0];const r=await sb.from('clients').insert({full_name:clean,phone:phone||null,hotel_id:hotelId||null}).select('id').single();if(r.error)throw r.error;return r.data;}
 async function refreshRemote(){await loadRemoteData();render();}
 
-const seed={bookings:[
-{id:'SC-2601',office:'Blue Sea Travel',hotel:'Rixos Sharm',adult:18,child:0,infant:0,boat:'Santorini',status:'مؤكد',date:'2026-12-31',price:850},
-{id:'SC-2602',office:'Nile Tours',hotel:'Jaz Fanara',adult:12,child:0,infant:0,boat:'Sea Crab',status:'مؤكد',date:'2026-12-31',price:850},
-{id:'SC-2603',office:'Sun Gate',hotel:'Naama Bay',adult:9,child:0,infant:0,boat:'C Life',status:'مراجعة',date:'2026-12-31',price:900}],
-collections:[],expenses:[], boats:[{name:'Santorini',capacity:48,crew:5},{name:'Sea Crab',capacity:42,crew:5},{name:'C Life',capacity:45,crew:5}],
-transfers:[], fee:5000};
-let db=JSON.parse(localStorage.getItem('sc_erp_v1')||'null')||seed;
+let db=JSON.parse(localStorage.getItem('sc_erp_v1')||'null')||{bookings:[],collections:[],expenses:[],boats:[],transfers:[],fee:5000};
 db.inventoryItems=db.inventoryItems||[]; db.inventoryMoves=db.inventoryMoves||[]; db.nextInventoryItemId=db.nextInventoryItemId||1; db.nextInventoryMoveId=db.nextInventoryMoveId||1;
 db.inboxMessages=db.inboxMessages||[]; db.intakeCases=db.intakeCases||[]; db.nextInboxId=db.nextInboxId||1; db.nextCaseId=db.nextCaseId||1;
 db.bookings.forEach(b=>{b.phone=b.phone||'';b.language=b.language||'en';b.pickupTime=b.pickupTime||'';});
