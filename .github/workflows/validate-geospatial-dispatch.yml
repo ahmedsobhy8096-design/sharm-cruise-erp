@@ -249,6 +249,13 @@ jobs:
           rpc_rename = Path("supabase/migrations/20270102093000_rename_reception_dispatch_rpc_for_postgres_identifier_limit.sql").read_text(encoding="utf-8")
           assert "rename to create_reception_dispatch_round_trip" in rpc_rename
           assert "create_reception_dispatch_round_trip" in html
+          coordinate_ranges = Path("supabase/migrations/20270102094500_validate_dispatch_stop_coordinate_ranges.sql").read_text(encoding="utf-8")
+          assert "h.latitude not between -90 and 90" in coordinate_ranges
+          assert "h.longitude not between -180 and 180" in coordinate_ranges
+          assert "r.latitude not between -90 and 90" in coordinate_ranges
+          assert "r.longitude not between -180 and 180" in coordinate_ranges
+          assert "x.latitude < -90||x.latitude > 90||x.longitude < -180||x.longitude > 180" in html
+
 
 
 
