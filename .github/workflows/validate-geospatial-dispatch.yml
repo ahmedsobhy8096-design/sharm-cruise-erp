@@ -133,7 +133,8 @@ jobs:
           assert "tripId" in html
           assert "trip_id:x.tripId||null" in html
           assert "تكلفة التشغيل حسب الرحلة" in html
-          assert "operational_expenses_trip_date_currency_idx" in reconciliation
+          trip_expense_migration = Path("supabase/migrations/20270102034000_index_trip_operating_expenses.sql").read_text(encoding="utf-8")
+          assert "operational_expenses_trip_date_currency_idx" in trip_expense_migration
           assert "مصروفات اليوم" in html
           assert "timezone('Africa/Cairo'" in reconciliation
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
