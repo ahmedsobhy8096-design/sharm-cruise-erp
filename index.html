@@ -118,7 +118,8 @@ async function loadRemoteData(){
  sb.from('invoice_items').select('*,invoices(invoice_no,office_id,currency)'),
  sb.from('cash_handovers').select('*,cash_handover_lines(*)').order('created_at',{ascending:false}),
  sb.from('change_requests').select('*').eq('target_table','payments').eq('action','refund').eq('status','pending').order('created_at',{ascending:false}),
- sb.from('cash_daily_reconciliation').select('*').order('work_date',{ascending:false}).limit(45)
+ sb.from('cash_daily_reconciliation').select('*').order('work_date',{ascending:false}).limit(45),
+ sb.from('trip_profitability_summary').select('*').order('trip_date',{ascending:false})
  ]);
  const [vehicleResult,companyResult,routePlanResult]=await Promise.all([
   sb.from('vehicles').select('*,transfer_companies(id,name)').order('vehicle_name'),
@@ -126,7 +127,7 @@ async function loadRemoteData(){
   sb.from('dispatch_route_plans').select('*,vehicles(vehicle_name),trips(trip_date)').order('created_at',{ascending:false}).limit(50)
  ]);
  for(const r of [...results,vehicleResult,companyResult,routePlanResult])if(r.error)throw r.error;
- const [boats,offices,hotels,areas,trips,bookings,transfers,items,moves,cases,messages,clients,invoices,invoiceItems,handovers,pendingRefunds,cashReconciliation]=results.map(r=>r.data);
+ const [boats,offices,hotels,areas,trips,bookings,transfers,items,moves,cases,messages,clients,invoices,invoiceItems,handovers,pendingRefunds,cashReconciliation,tripProfitability]=results.map(r=>r.data);
  const vehicles=vehicleResult.data,transferCompanies=companyResult.data;db.dispatchRoutePlans=routePlanResult.data;
  db.vehicles=vehicles.map(v=>({...v,id:v.id,companyId:v.company_id||'',company:v.transfer_companies?.name||'',companyName:v.transfer_companies?.name||'',name:v.vehicle_name,plate:v.plate_number||'',capacity:Number(v.capacity||0),active:!!v.is_active,driver:v.driver_name||'',phone:v.driver_phone||'',notes:v.notes||''}));
  db.transferCompanies=transferCompanies;
@@ -138,7 +139,7 @@ async function loadRemoteData(){
  db.intakeCases=cases.map(c=>({id:c.id,status:c.status,date:c.trip_date||'',office:c.office_name||'',hotel:c.hotel_name||'',pax:c.pax,adult:c.adults,child:c.children,infant:c.infants,room:c.room||'',phone:c.client_phone||'',pickup:c.pickup_time||'',amount:Number(c.amount||0),price:Number(c.unit_price||0),currency:c.currency,collectionNote:c.collection_note||'',tripType:c.trip_type||'',rawSummary:c.raw_summary||'',extractionData:c.extraction_data||{},bookingId:c.booking_id,messages:messages.filter(m=>m.intake_case_id===c.id).map(m=>m.id)}));
  db.inboxMessages=messages.map(m=>({id:m.id,sender:m.sender_name,time:m.sent_at?new Date(m.sent_at).toLocaleTimeString('ar-EG'):new Date(m.received_at).toLocaleTimeString('ar-EG'),text:m.message_text,kind:m.message_kind,replyTo:m.reply_to_external_id||null,receivedAt:m.received_at,caseId:m.intake_case_id||null}));
  db.clients=clients.map(c=>({id:c.id,name:c.full_name,phone:c.phone||'',email:c.email||'',notes:c.notes||''}));
- db.invoices=invoices.map(i=>({...i,total:Number(i.total_amount||0),paid:Number(i.paid_amount||0),balance:Number(i.balance||0)}));db.invoiceItems=invoiceItems;db.handovers=handovers;db.pendingRefunds=pendingRefunds||[];db.cashReconciliation=cashReconciliation||[];
+ db.invoices=invoices.map(i=>({...i,total:Number(i.total_amount||0),paid:Number(i.paid_amount||0),balance:Number(i.balance||0)}));db.invoiceItems=invoiceItems;db.handovers=handovers;db.pendingRefunds=pendingRefunds||[];db.cashReconciliation=cashReconciliation||[];db.tripProfitability=tripProfitability||[];
  db.collections=[];db.expenses=[];
  if(['manager','accounts'].includes(currentRole)){const [payments,expenses]=await Promise.all([sb.from('payments').select('*,offices(name),invoices(invoice_no),booking:bookings(booking_no)').order('received_at',{ascending:false}),sb.from('operational_expenses').select('*').order('expense_date',{ascending:false})]);if(!payments.error){db.collections=payments.data.map(p=>({id:p.id,receiptNo:p.receipt_no,receivedAt:p.received_at,invoiceId:p.invoice_id||null,office:p.offices?.name||'',booking:p.booking_id?('SC-'+(p.booking?.booking_no||'')):'',bookingId:p.booking_id||'',invoice:p.invoices?.invoice_no||'',amount:Number(p.amount),currency:p.currency,method:p.payment_method||'',purpose:p.notes||'تحصيل',reversalOf:p.reversal_of||null,reversed:payments.data.some(q=>q.reversal_of===p.id),reversalRequested:(db.pendingRefunds||[]).some(q=>q.target_record_id===p.id)}));db.bookings.forEach(b=>{const ps=db.collections.filter(p=>p.bookingId===b.dbId);b.collectionAmount=ps.reduce((n,p)=>n+Number(p.amount||0),0);b.collectionCurrency=ps[0]?.currency||'EGP';b.hasCollection=ps.length>0;});}if(!expenses.error)db.expenses=expenses.data.map(x=>({item:x.paid_to||x.expense_type,category:x.expense_type,amount:Number(x.amount),currency:x.currency,trip:x.expense_date,tripId:x.trip_id||null,paymentMethod:x.payment_method||null}));}
  db.fee=5000;db.inboxMessages=db.inboxMessages||[];db.intakeCases=db.intakeCases||[];db.inventoryItems=db.inventoryItems||[];db.inventoryMoves=db.inventoryMoves||[];
