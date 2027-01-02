@@ -322,7 +322,25 @@ function wireRemoteForms(){
  if(geoForm)geoForm.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('اعتماد مواقع الفنادق للمدير فقط');return;}const x=Object.fromEntries(new FormData(geoForm));const lat=Number(x.latitude),lng=Number(x.longitude);if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180){toast('الإحداثيات غير صحيحة');return;}if(!confirm('أكدت إن الإحداثيات دي تخص الفندق المختار بعد مراجعتها؟'))return;try{const r=await sb.from('hotels').update({latitude:lat,longitude:lng,geocode_status:'verified',geocode_source:x.source.trim()||'manual',coordinates_verified_at:new Date().toISOString(),map_notes:x.mapNotes.trim()||null}).eq('id',x.hotelId);if(r.error)throw r.error;await refreshRemote();toast('تم حفظ موقع الفندق كمراجَع');}catch(err){toast('تعذر حفظ الموقع: '+(err.message||err));}};
 
  const receptionGeoForm=document.getElementById('receptionGeoForm');
- if(receptionGeoForm)receptionGeoForm.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('اعتماد مواقع الاستقبال للمدير فقط');return;}const x=Object.fromEntries(new FormData(receptionGeoForm));const lat=Number(x.latitude),lng=Number(x.longitude);if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180){toast('إحداثيات الاستقبال غير صحيحة');return;}if(!confirm('أكدت إن النقطة دي هي مدخل الاستقبال المحدد ومسموح للعربية الوصول له؟'))return;try{const r=await sb.from('hotel_receptions').update({latitude:lat,longitude:lng,geocode_status:'verified',geocode_source:x.source.trim()||'manual',map_notes:x.mapNotes.trim()||null,updated_at:new Date().toISOString()}).eq('id',x.receptionId);if(r.error)throw r.error;await refreshRemote();toast('تم اعتماد نقطة الاستقبال');}catch(err){toast('تعذر حفظ نقطة الاستقبال: '+(err.message||err));}};
+ if(receptionGeoForm)receptionGeoForm.onsubmit=async e=>{
+  e.preventDefault();
+  if(currentRole!=='manager'){toast('اعتماد مواقع الاستقبال للمدير فقط');return;}
+  const x=Object.fromEntries(new FormData(receptionGeoForm));
+  const reception=(db.hotelReceptions||[]).find(r=>r.id===x.receptionId&&r.is_active);
+  if(!reception){toast('اختار نقطة استقبال نشطة من القائمة');return;}
+  const lat=Number(x.latitude),lng=Number(x.longitude);
+  if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180){toast('إحداثيات الاستقبال غير صحيحة');return;}
+  if(!String(x.source||'').trim()){toast('سجل مصدر الإحداثيات قبل الاعتماد');return;}
+  if(!confirm('أكدت إن النقطة دي هي مدخل الاستقبال المحدد ومسموح للعربية الوصول له؟'))return;
+  const btn=receptionGeoForm.querySelector('button[type=submit],button:not([type])');
+  if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق والاعتماد...';}
+  try{
+   const r=await sb.from('hotel_receptions').update({latitude:lat,longitude:lng,geocode_status:'verified',geocode_source:x.source.trim(),map_notes:x.mapNotes.trim()||null,updated_at:new Date().toISOString()}).eq('id',reception.id).eq('is_active',true).select('id').maybeSingle();
+   if(r.error)throw r.error;if(!r.data)throw new Error('لم يتم تحديث نقطة الاستقبال؛ راجع صلاحيات المدير وحالة النقطة');
+   await refreshRemote();toast('تم اعتماد نقطة الاستقبال');
+  }catch(err){toast('تعذر حفظ نقطة الاستقبال: '+(err.message||err));}
+  finally{if(btn){btn.disabled=false;btn.textContent='حفظ موقع الاستقبال بعد المراجعة';}}
+ };
  const tr=document.getElementById('transferForm');
  if(tr)tr.onsubmit=async e=>{e.preventDefault();if(!['manager','operations'].includes(currentRole)){toast('تسجيل مشوار الترانسفير متاح للمدير والتشغيل');return;}const x=Object.fromEntries(new FormData(tr));try{const vehicle=db.vehicles.find(v=>v.id===x.vehicleId&&v.active);if(!vehicle)throw new Error('اختر عربية نشطة');if(!vehicle.capacity||Number(x.pax)>vehicle.capacity)throw new Error('عدد الركاب أكبر من سعة العربية المسجلة');const boat=db.boats.find(b=>b.name===x.boat);if(!boat)throw new Error('اختر المركب');const hotel=await findOrCreateByName('hotels',x.hotel);let tq=await sb.from('trips').select('id').eq('trip_date',x.tripDate).eq('boat_id',boat.id).maybeSingle();if(tq.error)throw tq.error;let trip=tq.data;if(!trip){const t=await sb.from('trips').insert({trip_date:x.tripDate,boat_id:boat.id,trip_type:'regular',status:'scheduled',pier_fee:5000}).select('id').single();if(t.error)throw t.error;trip=t.data;}const direction=x.kind==='ذهاب'?'outbound':x.kind==='عودة'?'return':'round_trip';const saved=await sb.rpc('create_manual_transfer_atomic',{p_trip_id:trip.id,p_vehicle_id:vehicle.id,p_hotel_id:hotel.id,p_passenger_count:Number(x.pax),p_direction:direction,p_pickup_time:x.pickupTime||null,p_notes:'Manual transfer entry'});if(saved.error)throw saved.error;if(Number(x.cost)>0){const cost=await sb.from('operational_expenses').insert({trip_id:trip.id,expense_type:'ترانسفير',amount:Number(x.cost),currency:'EGP',paid_to:vehicle.company,expense_date:x.tripDate,created_by:currentUser.id,notes:'Vehicle '+vehicle.name});if(cost.error)throw cost.error;}await refreshRemote();toast('تم حفظ مشوار الترانسفير مركزيًا بعد التحقق من سعة العربية');}catch(err){toast('تعذر حفظ الترانسفير: '+(err.message||err));}};
 
@@ -419,7 +437,7 @@ function initDispatchMap(hotels){
  const pts=[];
  (hotels||[]).forEach(h=>{
   const lat=Number(h.latitude),lng=Number(h.longitude);
-  if(Number.isFinite(lat)&&Number.isFinite(lng)&&h.latitude!==null&&h.longitude!==null){
+  if(Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180&&h.latitude!==null&&h.longitude!==null){
    L.circleMarker([lat,lng],{radius:6,color:h.geocode_status==='verified'?'#168b78':'#b58a35',fillOpacity:.75})
     .addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة')+'<br>'+escapeHtml(h.geocode_status==='verified'?'موقع معتمد':'موقع يحتاج مراجعة'));
    pts.push([lat,lng]);
@@ -427,7 +445,7 @@ function initDispatchMap(hotels){
  });
  (db.hotelReceptions||[]).filter(r=>r.is_active&&r.latitude!==null&&r.longitude!==null).forEach(r=>{
   const lat=Number(r.latitude),lng=Number(r.longitude);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180)return;
   const hotel=(hotels||[]).find(h=>h.id===r.hotel_id);
   const marker=L.circleMarker([lat,lng],{radius:8,color:r.geocode_status==='verified'?'#6d50c7':'#c17b31',weight:3,fillOpacity:.9}).addTo(map);
   marker.bindPopup('<b>استقبال: '+escapeHtml(r.name)+'</b><br>'+escapeHtml(hotel?.name||'فندق غير محدد')+'<br>'+escapeHtml(r.geocode_status==='verified'?'نقطة استقبال معتمدة':'نقطة استقبال غير معتمدة'));
