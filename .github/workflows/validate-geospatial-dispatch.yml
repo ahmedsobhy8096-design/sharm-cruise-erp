@@ -98,5 +98,8 @@ jobs:
           assert ".filter(t=>['planned','assigned','picked_up','completed'].includes(t.status))" in html
           assert "سجل تكليفات الترانسفير" in html
           assert "paxTotal:Number(b.adults||0)+Number(b.children||0)+Number(b.infants||0)+Number(b.complimentary_count||0)" in html
-          print("Dispatch data, stop-order, return assignments, complimentary capacity, approval and no-fixed-return-time checks passed")
+          assert "field('COMPLIMENTARY','complimentary','0','number')" in html
+          assert "complimentary_count:Number(x.complimentary||0)" in html
+          assert "counts.some(n=>!Number.isInteger(n)||n<0)" in html
+          print("Dispatch data, stop-order, return assignments, complimentary booking input, capacity, approval and no-fixed-return-time checks passed")
           PY
