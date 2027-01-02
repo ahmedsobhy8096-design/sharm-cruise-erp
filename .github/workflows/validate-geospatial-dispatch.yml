@@ -170,5 +170,9 @@ jobs:
           assert "b.status='confirmed'" in confirmed_only
           assert "pending_review" in confirmed_only
           assert "بانتظار مراجعة/تأكيد الحجز" in html
+          assert "officeLookup=await sb.from('offices').select('id,name').ilike('name',officeName).limit(2)" in html
+          assert "المكتب غير مسجل؛ اختاره/سجله في إدارة المكاتب أولاً" in html
+          assert "اسم المكتب غير فريد؛ راجع إدارة المكاتب قبل التحصيل" in html
+          assert "const office=await findOrCreateByName('offices',x.office);const res=await sb.rpc('record_collection_atomic'" not in html
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
