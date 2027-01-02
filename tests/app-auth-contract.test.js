@@ -17,7 +17,8 @@ has("if(remoteReady&&currentUser?.id===userId)return",'An already loaded session
 has("if(!pr.data||!pr.data.is_active)throw new Error('الحساب غير مفعل')",'Inactive profiles must be rejected');
 has("manager:'مدير رئيسي',accounts:'حسابات',marketing:'تسويق',operations:'تشغيل'",'All four staff roles must be recognized');
 has("if(remoteReady&&!['manager','accounts','operations'].includes(currentRole))",'Marketing must remain read-only in the UI');
-has("field('موعد البيك أب','pickupTime','19:30')",'Pickup time must remain on the booking form');
+has('name="pickupTime" type="time" value="19:30" required','Pickup time must be a required time input');
+has("موعد البيك أب مطلوب وبصيغة صحيحة",'Booking submission must reject missing or malformed pickup times');
 has("if(f.dataset.submitting==='1')return",'Duplicate booking submissions must be blocked in the UI');
 has("sb.rpc('create_booking_atomic'",'Booking creation must use the atomic database RPC');
 has("client_id:null,client_name:null",'Customer name must not be sent or stored from the booking form');
