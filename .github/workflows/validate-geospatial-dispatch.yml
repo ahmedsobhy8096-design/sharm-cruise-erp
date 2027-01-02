@@ -83,6 +83,9 @@ jobs:
           single_route = Path("supabase/migrations/20270102023000_fix_single_vehicle_dispatch_replacement_and_complimentary.sql").read_text(encoding="utf-8")
           assert "coalesce(b.complimentary_count,0)" in single_route
           assert "route_plan_id is null" in single_route
+          single_lookup_fix = Path("supabase/migrations/20270102026000_fix_single_vehicle_transfer_lookup_missing_created_at.sql").read_text(encoding="utf-8")
+          assert "order by id desc limit 1 for update" in single_lookup_fix
+          assert "created_at" not in single_lookup_fix
           multi_vehicle_fix = Path("supabase/migrations/20270102024000_fix_multi_vehicle_dispatch_transfer_lookup.sql").read_text(encoding="utf-8")
           assert "t.status=''planned''" in multi_vehicle_fix
           assert "t.route_plan_id is null" in multi_vehicle_fix
