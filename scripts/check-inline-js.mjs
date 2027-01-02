@@ -14,4 +14,4 @@ for (const [, , source] of scripts) {
   new vm.Script(source, { filename: 'index.html:inline-script' });
 }
 
-console.log(\`Syntax OK: \${scripts.length} inline JavaScript block(s).\`);
+console.log('Syntax OK: ' + scripts.length + ' inline JavaScript block(s).');
