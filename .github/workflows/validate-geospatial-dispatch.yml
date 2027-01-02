@@ -59,6 +59,10 @@ jobs:
           assert "earliestPickup(a)-earliestPickup(b)||b.pax-a.pax" in html
           assert "estimatedRoadMinutes=km*1.5/25*60+5" in html
           assert "timePenalty=gap<estimatedRoadMinutes" in html
+          assert "const assignedIds=bins.flatMap" in html
+          assert "new Set(assignedIds).size!==ids.length" in html
+          assert "const splitHotels=" in html
+          assert "فشل تحقق السعة" in html
           assert "const timingConflicts=[]" in html
           assert "outboundRoute.legs" in html
           assert "dispatchPreview.hasTimingConflicts" in html
