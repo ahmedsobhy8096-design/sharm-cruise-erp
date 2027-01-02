@@ -174,5 +174,16 @@ jobs:
           assert "المكتب غير مسجل؛ اختاره/سجله في إدارة المكاتب أولاً" in html
           assert "اسم المكتب غير فريد؛ راجع إدارة المكاتب قبل التحصيل" in html
           assert "const office=await findOrCreateByName('offices',x.office);const res=await sb.rpc('record_collection_atomic'" not in html
+          cash_guard = Path("supabase/migrations/20270102041000_protect_cash_handover_audit_trail.sql").read_text(encoding="utf-8")
+          cash_guard_fix = Path("supabase/migrations/20270102042000_fix_cash_handover_guard_trigger_record_scope.sql").read_text(encoding="utf-8")
+          assert "trg_guard_cash_handover_mutation" in cash_guard
+          assert "trg_guard_cash_handover_line_mutation" in cash_guard
+          assert "لا يمكن حذف محضر تسليم خزنة" in cash_guard
+          assert "لا يمكن حذف بند محضر الخزنة" in cash_guard
+          assert "if tg_table_name='cash_handovers' and tg_op='UPDATE' then" in cash_guard_fix
+          assert "old.status in ('confirmed','closed')" in cash_guard_fix
+          assert "old.status in ('confirmed','closed')\\n      and new.status" not in cash_guard_fix
+          assert "officeLookup=await sb.from('offices').select('id,name').ilike('name',officeName).limit(2)" in html
+          print("Cash handover audit protections and safe trigger scope checks passed")
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
