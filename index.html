@@ -264,7 +264,9 @@ function wireRemoteForms(){
   e.preventDefault();if(f.dataset.submitting==='1')return;if(currentRole!=='manager'){toast('تسجيل الحجوزات يحتاج اعتماد المدير');return;}
   const x=Object.fromEntries(new FormData(f));const boat=db.boats.find(b=>b.name===x.boat);if(x.collectionCurrency&&!Number(x.collectionAmount||0)){toast('اكتب مبلغ التحصيل بعد اختيار العملة');return;}
   if(!boat){toast('المركب غير موجود في قاعدة البيانات');return;}
-  const pax=Number(x.adult||0)+Number(x.child||0)+Number(x.infant||0)+Number(x.complimentary||0);
+  const counts=['adult','child','infant','complimentary'].map(k=>Number(x[k]||0));
+  if(counts.some(n=>!Number.isInteger(n)||n<0)){toast('أعداد الركاب لازم تكون أرقام صحيحة غير سالبة');return;}
+  const pax=counts.reduce((sum,n)=>sum+n,0);
   if(!pax){toast('أدخل عدد الركاب');return;}
   f.dataset.submitting='1';const submitBtn=f.querySelector('button[type=submit],button:not([type])');if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='جارٍ الحفظ...';}
   try{
