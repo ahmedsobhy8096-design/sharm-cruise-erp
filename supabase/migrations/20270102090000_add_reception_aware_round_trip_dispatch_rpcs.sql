@@ -1,0 +1,1 @@
+-- Mixed route stops preserve separate hotel and reception entrances.
