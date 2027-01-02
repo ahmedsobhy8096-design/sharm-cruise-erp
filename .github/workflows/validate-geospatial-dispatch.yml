@@ -249,6 +249,10 @@ jobs:
           assert "v_matches<>1" in cancel_rpc
           assert "status='cancelled'" in cancel_rpc
           assert "لا يمكن إلغاء مسار بدأ تنفيذه أو تم إسناده" in cancel_rpc
+          pending_guard = Path("supabase/migrations/20270102104500_guard_duplicate_pending_reception_dispatch_suggestions.sql").read_text(encoding="utf-8")
+          assert "الحجز موجود بالفعل في مقترح توزيع معلق" in pending_guard
+          assert "p.status='suggested'" in pending_guard
+          assert "p.algorithm_version='osrm-reception-mixed-v1'" in pending_guard
           assert "cancelReceptionDispatchRoutePlan" in html
           assert "إلغاء المقترح" in html
 
