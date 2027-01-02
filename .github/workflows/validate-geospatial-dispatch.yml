@@ -80,5 +80,9 @@ jobs:
           assert "after update of status on public.dispatch_route_plans" in stale_cleanup
           assert "where route_plan_id = old.id" in stale_cleanup
           assert "and status = 'planned'" in stale_cleanup
+          single_route = Path("supabase/migrations/20270102023000_fix_single_vehicle_dispatch_replacement_and_complimentary.sql").read_text(encoding="utf-8")
+          assert "coalesce(b.complimentary_count,0)" in single_route
+          assert "route_plan_id is null" in single_route
+          assert "set status=''cancelled''" in single_route
           print("Dispatch data, stop-order, return assignments, complimentary capacity, approval and no-fixed-return-time checks passed")
           PY
