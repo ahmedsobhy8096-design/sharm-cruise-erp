@@ -123,6 +123,9 @@ jobs:
           reconciliation = Path("supabase/migrations/20270102032000_add_daily_cash_reconciliation_view.sql").read_text(encoding="utf-8")
           assert "security_invoker = true" in reconciliation
           assert "cash_not_yet_confirmed_handed_over" in reconciliation
+          assert "expenses_total" in reconciliation
+          assert "expense_count" in reconciliation
+          assert "مصروفات اليوم" in html
           assert "timezone('Africa/Cairo'" in reconciliation
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
