@@ -184,14 +184,16 @@ async function generateDispatchSuggestions(tripId){
    (b.receptionId?(!b.receptionActive||b.receptionGeocodeStatus!=='verified'||b.receptionLatitude===null||b.receptionLongitude===null):
     (b.hotelGeocodeStatus!=='verified'||b.hotelLatitude===null||b.hotelLongitude===null)));
   if(invalid.length)throw new Error('لا يمكن إنشاء المسارات: '+invalid.length+' حجز مؤكد يحتاج اعتماد موقع الفندق/الاستقبال واستكمال موعد البيك أب. أرقام الحجوزات: '+invalid.map(b=>b.bookingNo).join('، '));
-  const sorted=bookings.slice().sort((a,b)=>String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo));
+  const sorted=bookings.slice().sort((a,b)=>Number(b.paxTotal||0)-Number(a.paxTotal||0)||String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo));
   const groups=[];
   for(const b of sorted){
    const pax=Number(b.paxTotal||0);if(pax<1)throw new Error('عدد ركاب غير صحيح في الحجز '+b.bookingNo);
-   let g=groups.find(x=>x.pax+pax<=Number(x.vehicle.capacity));
-   if(!g){const used=new Set(groups.map(x=>x.vehicle.id));const v=active.find(x=>!used.has(x.id)&&Number(x.capacity)>=pax);if(!v)throw new Error('السعة المتاحة لا تكفي لتوزيع كل الحجوزات دون تجاوز سعة أي عربية. الحجز '+b.bookingNo+' يحتاج '+pax+' مقاعد.');g={vehicle:v,pax:0,bookings:[]};groups.push(g);}
+   let g=groups.filter(x=>x.pax+pax<=Number(x.vehicle.capacity)).sort((a,b)=>(a.vehicle.capacity-a.pax-pax)-(b.vehicle.capacity-b.pax-pax))[0];
+   if(!g){const used=new Set(groups.map(x=>x.vehicle.id));const v=active.filter(x=>!used.has(x.id)&&Number(x.capacity)>=pax).sort((a,b)=>Number(a.capacity)-Number(b.capacity))[0];if(!v)throw new Error('السعة المتاحة لا تكفي لتوزيع كل الحجوزات دون تجاوز سعة أي عربية. الحجز '+b.bookingNo+' يحتاج '+pax+' مقاعد.');g={vehicle:v,pax:0,bookings:[]};groups.push(g);}
    g.pax+=pax;g.bookings.push(b);
   }
+  if(groups.length>20)throw new Error('عدد مجموعات العربيات تجاوز الحد الآمن للمقترح الواحد (20). قسّم التوزيع على دفعتين.');
+  groups.forEach(g=>g.bookings.sort((a,b)=>String(a.pickupTime).localeCompare(String(b.pickupTime))||Number(a.bookingNo)-Number(b.bookingNo)));
   async function getRoad(stops){
    const coords=stops.map(h=>h.lon+','+h.lat).join(';');
    if(stops.length===1)return {geometry:{type:'LineString',coordinates:[[stops[0].lon,stops[0].lat],[stops[0].lon,stops[0].lat]]},distance:0,duration:0};
@@ -290,7 +292,7 @@ if(page==='inventory'){
 }
 if(page==='transfers'){
  const grouped=db.transfers.reduce((a,t)=>{const k=t.area||'غير محددة المنطقة';(a[k]=a[k]||[]).push(t);return a;},{});
- const keys=Object.keys(grouped),activeVehicles=(db.vehicles||[]).filter(v=>v.active);
+ const keys=Object.keys(grouped),activeVehicles=(db.vehicles||[]).filter(v=>v.active&&Number.isInteger(Number(v.capacity))&&Number(v.capacity)>0);
  const vehicleOptions=activeVehicles.map(v=>'<option value="'+v.id+'">'+escapeHtml(v.company)+' · '+escapeHtml(v.name)+' · '+(v.capacity||'السعة غير مسجلة')+' راكب</option>').join('');
  let html='<div class="head"><div><h1>إدارة الترانسفير والأسطول</h1><p>أضف العربيات وقت ما تحتاجها، وحدد سعتها وبيانات السائق. مفيش أسطول ثابت مفروض عليك.</p></div></div>';
  html+='<div class="grid">'+metric('العربيات النشطة',activeVehicles.length,'متاحة للتوزيع الآن')+metric('إجمالي السعة النشطة',activeVehicles.reduce((n,v)=>n+v.capacity,0),'راكب حسب بياناتك')+metric('عربيات متوقفة',(db.vehicles||[]).filter(v=>!v.active).length,'يمكن إعادة تفعيلها')+metric('مشاوير مسجلة',db.transfers.length,'في قاعدة البيانات')+'</div>';
