@@ -113,5 +113,10 @@ jobs:
           assert "p_amount > v_balance" in invoice_guard
           assert "v_invoice_status='cancelled'" in invoice_guard
           assert "value=\"JOD\">دينار أردني" in html
+          assert "request_payment_reversal" in html
+          assert "approve_payment_reversal" in html
+          assert "approvePaymentReversal" in html
+          assert "editPayment(" not in html
+          assert "طلبات رد التحصيل بانتظار اعتمادك" in html
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
