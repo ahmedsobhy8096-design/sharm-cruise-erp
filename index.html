@@ -1530,4 +1530,6 @@ sb.auth.onAuthStateChange((_event,session)=>{
  else{currentUser=null;currentRole=null;remoteReady=false;activationPromise=null;activationUserId=null;authGate.style.display="grid";}
 });
 (async()=>{if(!sb){authGate.style.display='grid';authStatus.textContent='خدمة الاتصال لم تُحمّل. تأكد من الإنترنت ثم أعد تحميل الصفحة.';return;}const {data,error}=await sb.auth.getSession();if(error){authGate.style.display='grid';authStatus.textContent='تعذر استعادة جلسة الدخول: '+error.message;return;}if(data.session){await activateSession(data.session);}else{authGate.style.display='grid';}})();
-</script></body></html>
+</script><!-- GitHub Pages redeploy trigger: crystalline command center 2027-01-02 -->
+</body>
+</html>
