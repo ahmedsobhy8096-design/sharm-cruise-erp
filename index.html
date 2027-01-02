@@ -300,6 +300,190 @@ th,td{padding:12px 11px;font-size:12px}
  *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
 }
 </style>
+
+<style id="sharm-golden-command-deck">
+/* SHARM CRUISE — approved Golden Command Deck */
+:root{
+ --navy:#071626;--blue:#123d57;--teal:#20c9c3;--gold:#d8ad62;
+ --bg:#071522;--paper:#10283a;--ink:#edf7f7;--muted:#9bb0b9;
+ --line:#294656;--red:#ef7180;--green:#4fd0aa;
+}
+html,body{min-height:100%;background:#071522!important;color:#edf7f7}
+body{
+ background:
+ radial-gradient(ellipse at 70% -8%,#1a5262 0,transparent 36%),
+ radial-gradient(ellipse at 0% 75%,#10364a 0,transparent 32%),
+ linear-gradient(145deg,#061321 0%,#0a2030 54%,#111c2b 100%)!important;
+ font-family:"Segoe UI",Tahoma,Arial,sans-serif;
+}
+.shell{min-height:100vh;gap:0}
+.side{
+ width:274px;flex:0 0 274px;padding:25px 18px 20px;
+ background:linear-gradient(165deg,#061522 0%,#0b2b3b 58%,#101d32 100%);
+ border-left:1px solid #d8ad6230;box-shadow:16px 0 48px #0005;
+}
+.side:before{
+ content:"";position:absolute;left:-145px;top:30%;width:300px;height:300px;
+ background:radial-gradient(circle,#20c9c322,transparent 68%);pointer-events:none;
+}
+.brand-lockup{gap:13px;font-size:20px;letter-spacing:1.4px}
+.brand-lockup .brand-icon{
+ width:68px;height:68px;flex-basis:68px;border-radius:18px;
+ border:1px solid #d8ad6270;box-shadow:0 0 25px #20c9c333,0 12px 25px #0006;
+}
+.brand-lockup small{font-size:9px;letter-spacing:2px;color:#d8ad62}
+.side hr{border-color:#d8ad6230;margin:24px 0 18px}
+.nav{position:relative;display:grid;gap:7px}
+.nav button{
+ min-height:45px;display:flex;align-items:center;gap:12px;padding:8px 11px;
+ border:1px solid transparent;border-radius:12px;background:transparent;
+ color:#b9cbd0;font-size:12px;font-weight:650;text-align:right;
+ transition:background .2s,border-color .2s,transform .2s;
+}
+.nav button span{
+ width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;
+ border-radius:9px;background:#173b4a;color:#d8ad62;font-size:15px;
+ border:1px solid #d8ad6228;
+}
+.nav button:hover,.nav button.active{
+ color:#fff;background:linear-gradient(100deg,#d8ad6220,#20c9c318);
+ border-color:#d8ad625c;box-shadow:inset 3px 0 #d8ad62,0 7px 20px #0002;
+ transform:translateX(-2px);
+}
+.nav button.active span{background:linear-gradient(145deg,#d8ad62,#a77a39);color:#101d27;border-color:#f5d99c}
+.sidefoot{margin-top:26px;padding:13px 12px;border:1px solid #d8ad6226;border-radius:12px;background:#ffffff06;color:#8eabb5;line-height:2}
+.main{min-width:0;background:transparent}
+.top{
+ position:sticky;top:0;z-index:8;height:76px;padding:0 32px;
+ background:linear-gradient(100deg,#0a2234ed,#102d40e8);
+ border-bottom:1px solid #d8ad6238;box-shadow:0 10px 32px #0003;
+ backdrop-filter:blur(20px);
+}
+.top b{color:#fff4d9;font-size:16px;letter-spacing:.2px}
+.top .sub{color:#91abb5;font-size:11px}
+.user{background:#d8ad6214;border:1px solid #d8ad6255;color:#f0d7a4;border-radius:30px}
+.content{max-width:1700px;padding:27px 32px 48px}
+.head{margin-bottom:19px;align-items:center}
+.head h1{color:#fff2d4;font-size:25px;font-weight:800;letter-spacing:-.3px}
+.head p{color:#96afb8;font-size:12px}
+.grid{gap:14px}
+.card{
+ position:relative;overflow:hidden;padding:18px;border-radius:16px;
+ background:linear-gradient(145deg,#102c40,#0b2032);
+ border:1px solid #315264;box-shadow:0 12px 28px #0003,inset 0 1px #ffffff0b;
+ backdrop-filter:blur(16px);
+}
+.card:after{
+ content:"";position:absolute;inset:0 0 auto;height:2px;
+ background:linear-gradient(90deg,transparent,#d8ad62,#20c9c3,transparent);
+ opacity:.8;pointer-events:none;
+}
+.metric{min-height:112px}
+.metric .label{color:#a8bdc3;font-size:11px;font-weight:700}
+.metric strong{color:#fff4dc;font-size:27px;font-weight:800;margin:11px 0 4px}
+.metric small{color:#55d7c7;font-size:10px}
+.section{margin-top:18px}
+.section h3,.card h3{color:#f1d8a7;font-size:14px;font-weight:800}
+.two{gap:15px}
+table{min-width:670px}
+th{background:#17384a;color:#d6bd8b;border-color:#315264}
+td{color:#dce9e9;border-color:#294757}
+.pill{background:#123f3b;color:#74e2c5;border:1px solid #2b806d}
+.pill.warn{background:#49371f;color:#f2ce83;border:1px solid #806239}
+.pill.bad{background:#482433;color:#ffabb6;border:1px solid #854355}
+.btn{
+ background:linear-gradient(120deg,#0d8f99,#167e8c);color:#f5ffff;
+ border:1px solid #43d8cd;border-radius:10px;padding:10px 16px;
+ box-shadow:0 7px 18px #0a9b9b25;font-weight:750;
+}
+.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.btn.gold{background:linear-gradient(120deg,#f0d08a,#b88742);border-color:#f6dda6;color:#17232a}
+.btn.light{background:#17384a;border:1px solid #426475;color:#dcebed;box-shadow:none}
+.btn.danger{background:#482433;border-color:#854355;color:#ffb8c0}
+.notice{background:#123744;border-right:3px solid #d8ad62;color:#dcebec;border-radius:10px}
+.muted,.footnote,.empty{color:#8faab4}
+.field label{color:#a8bec5;font-weight:650}
+.field input,.field select{
+ min-height:42px;background:#081d2d;color:#edf7f7;
+ border:1px solid #345466;border-radius:9px;
+}
+.field input:focus,.field select:focus{border-color:#d8ad62;box-shadow:0 0 0 3px #d8ad6224}
+.formgrid{gap:13px}
+.actions{gap:9px}
+.toast{background:#12394a;border:1px solid #d8ad6255;box-shadow:0 12px 30px #0006}
+.crystal-hero{
+ isolation:isolate;position:relative;display:grid;
+ grid-template-columns:1.05fr .95fr;align-items:center;gap:18px;
+ min-height:300px;margin:0 0 18px;padding:27px 32px;
+ border-radius:24px;overflow:hidden;
+ background:
+ radial-gradient(ellipse at 72% 52%,#167b83a8 0,transparent 38%),
+ radial-gradient(ellipse at 12% 110%,#b58a4428 0,transparent 42%),
+ linear-gradient(118deg,#061a2a 0%,#0b3d50 55%,#172a42 100%);
+ border:1px solid #d8ad6275;
+ box-shadow:0 22px 55px #0006,inset 0 1px #fff2;
+ color:#fff;
+}
+.crystal-hero:before{
+ width:420px;height:420px;right:27%;top:-235px;
+ border-color:#d8ad6248;
+ box-shadow:0 0 0 22px #20c9c30a,0 0 0 48px #d8ad6208,0 0 65px #20c9c322;
+}
+.crystal-hero:after{
+ content:"";position:absolute;z-index:-1;inset:auto -5% -65px;height:160px;
+ background:radial-gradient(ellipse,#20c9c32b,transparent 68%);pointer-events:none;
+}
+.hero-eyebrow{color:#e3c17d;font-size:10px;letter-spacing:2.7px;font-weight:800}
+.hero-copy h2{color:#fff4dc;font-size:clamp(26px,3.2vw,40px);line-height:1.4;text-shadow:0 4px 22px #0006}
+.hero-copy p{color:#c4d8d9;font-size:13px;line-height:2;max-width:480px}
+.hero-status{background:#20c9c31b;border:1px solid #20c9c366;color:#aaf7e8;padding:9px 14px}
+.hero-yacht{min-height:250px;perspective:1000px}
+.hero-yacht svg{width:min(108%,520px);filter:drop-shadow(0 25px 23px #0009) drop-shadow(0 0 18px #20c9c344);animation:yachtDrift 10s ease-in-out infinite}
+.hero-yacht .orbit{border-color:#20c9c3;border-top-color:#e4bd72;box-shadow:0 0 20px #20c9c3,inset 0 0 16px #20c9c344}
+.hero-yacht .glow{background:radial-gradient(ellipse,#20c9c35c,transparent 68%)}
+.authgate{background:radial-gradient(ellipse at 18% 10%,#17485a,transparent 40%),radial-gradient(ellipse at 88% 90%,#49351d,transparent 40%),#061522!important}
+.authcard{background:linear-gradient(145deg,#14384a,#0b2032);border:1px solid #d8ad6255;color:#edf7f7;box-shadow:0 25px 70px #0008}
+.authcard h2{color:#fff2d4}.authcard p,.authcard label{color:#a8bec5}
+.authcard input{background:#081d2d;color:#fff;border-color:#345466}
+@media(max-width:950px){
+ .side{width:220px;flex-basis:220px;padding:18px 12px}
+ .content{padding:19px 17px 36px}
+ .top{padding:0 18px}
+ .crystal-hero{min-height:255px;padding:22px}
+ .hero-yacht{min-height:215px}
+ .two{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ .shell{display:block}
+ .side{width:100%;padding:10px 11px 7px;position:relative}
+ .brand-lockup{font-size:18px;gap:10px}
+ .brand-lockup .brand-icon{width:48px;height:48px;flex-basis:48px;border-radius:13px}
+ .brand-lockup small{font-size:8px;letter-spacing:1.4px}
+ .side hr{margin:10px 0 8px}
+ .nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;padding:0 0 7px;scrollbar-width:none}
+ .nav::-webkit-scrollbar{display:none}
+ .nav button{flex:0 0 auto;width:auto;min-width:max-content;min-height:39px;padding:6px 9px;font-size:10px}
+ .nav button span{width:24px;height:24px;flex-basis:24px}
+ .sidefoot{display:none}
+ .top{position:relative;height:57px;padding:0 11px}
+ .top b{font-size:13px}.top .sub{font-size:9px}
+ .user{max-width:32vw;font-size:9px;padding:6px 8px}
+ .content{padding:13px 11px 30px}
+ .head{align-items:flex-start;flex-wrap:wrap;gap:8px}
+ .head h1{font-size:20px}.head p{font-size:10px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .metric{min-height:94px;padding:11px}
+ .metric strong{font-size:20px}
+ .card{padding:12px;border-radius:13px}
+ .formgrid{grid-template-columns:1fr 1fr;gap:9px}
+ .crystal-hero{grid-template-columns:1fr;min-height:0;padding:17px;border-radius:17px;gap:0}
+ .hero-copy h2{font-size:23px}.hero-copy p{font-size:11px;line-height:1.8}
+ .hero-yacht{min-height:145px}.hero-yacht svg{max-width:300px}
+ table{min-width:610px}
+}
+@media(prefers-reduced-motion:reduce){.hero-yacht svg{animation:none!important}}
+</style>
+
 </head>
 <body><div class="shell">
 <aside class="side"><div class="brand brand-lockup"><img src="./icon-v2.svg" alt="SHARM CRUISE" class="brand-icon"><span>SHARM CRUISE<small>DINNER CRUISE · ERP</small></span></div><hr>
