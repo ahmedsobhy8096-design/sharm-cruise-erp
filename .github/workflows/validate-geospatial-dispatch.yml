@@ -68,5 +68,6 @@ jobs:
           assert "dispatchPreview.hasTimingConflicts" in html
           assert "الحفظ متوقف" in html
           assert "direction='return'" in return_capacity
+          assert "ترتيب تكليفات الذهاب غير مطابق للمسار المحفوظ" in Path("supabase/migrations/20270102020000_validate_outbound_transfer_stop_sequence.sql").read_text(encoding="utf-8")
           print("Dispatch data, stop-order, return assignments, complimentary capacity, approval and no-fixed-return-time checks passed")
           PY
