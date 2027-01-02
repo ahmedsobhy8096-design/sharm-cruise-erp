@@ -149,6 +149,19 @@ body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:radial-gradient(e
 @media(max-width:950px){.side{width:200px}.content{padding:14px}.crystal-hero{min-height:140px}.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.side{width:100%;padding:10px;background:#041a2b!important}.nav{display:flex;overflow:auto;gap:5px}.nav button{flex:0 0 auto;white-space:nowrap;width:auto;font-size:11px}.top{height:54px;padding:0 10px}.content{padding:10px}.head{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{min-height:78px;padding:10px}.metric strong{font-size:18px}.crystal-hero{grid-template-columns:1fr .9fr;min-height:125px;padding:9px 12px}.hero-copy h2{font-size:17px}.hero-copy p{font-size:9px}.hero-yacht{min-height:110px}.hero-yacht svg{width:100%;max-height:110px}.hero-status{font-size:9px}.card{padding:10px}.two{grid-template-columns:1fr}}
 
+
+/* COMMAND DASHBOARD ACTION RAIL — Jan 02 2027 */
+.command-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.command-action{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 14px;border:1px solid #17617a;background:linear-gradient(125deg,#0b2b42,#082035);border-radius:10px;color:#e9faff;text-align:right;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.command-action:hover{transform:translateY(-2px);border-color:#18c8d8;background:linear-gradient(125deg,#0d3b52,#0a2942)}
+.command-action .command-icon{display:grid;place-items:center;width:37px;height:37px;flex:0 0 37px;border-radius:9px;background:linear-gradient(145deg,#087f9c,#07506d);color:#71f4f2;font-size:18px}
+.command-action strong{display:block;font-size:12px;color:#f5fcff}
+.command-action small{display:block;margin-top:4px;font-size:10px;color:#8fb5c6}
+.command-section-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;color:#9cbccc;font-size:10px;letter-spacing:.4px}
+.command-section-title:after{content:"";height:1px;flex:1;margin-right:12px;background:linear-gradient(90deg,#16465d,transparent)}
+@media(max-width:950px){.command-rail{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.command-rail{gap:7px}.command-action{padding:10px;gap:8px}.command-action .command-icon{width:31px;height:31px;flex-basis:31px;font-size:15px}.command-action strong{font-size:11px}.command-action small{font-size:9px}}
+
 </style><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style id="sharm-cruise-visual-refresh-20270102">
 /* SHARM CRUISE — complete visual refresh: calm luxury, readable operations */
@@ -724,10 +737,10 @@ app.innerHTML=`<div class="head"><div><h1>مركز القيادة البحرية
 <g fill="#b6f9ff" opacity=".8"><path d="M88 237l-30 10 32 2z"/><path d="M527 233l28 4-25 11z"/></g>
 <text x="315" y="251" fill="#eafcff" font-size="16" font-weight="800" letter-spacing="2" text-anchor="middle">SHARM CRUISE</text>
 <path d="M65 310 Q190 293 300 310 T565 307" stroke="url(#scWater)" stroke-width="3" fill="none" filter="url(#scGlow)"/><path d="M112 322 Q250 307 375 322 T545 317" stroke="#54dce9" stroke-opacity=".45" stroke-width="2" fill="none"/>
-</svg></div></div><div class="grid">${metric('حجوزات التاريخ المختار',dayBookings.length,'حسب فلتر التاريخ')}${metric('إجمالي الركاب',pax,'Adult / Child / Infant')}${metric('التحصيلات',formatMoneyGroups(revByCurrency),'حسب تاريخ الاستلام')}${metric('المصروفات',formatMoneyGroups(expByCurrency),'حسب تاريخ المصروف')}</div>
+</svg></div></div><div class="command-section-title">اختصارات التشغيل اليومية</div><div class="command-rail"><button class="command-action" type="button" onclick="go('bookings')"><span class="command-icon">＋</span><span><strong>حجز جديد</strong><small>تسجيل حجز وربطه بالتشغيل</small></span></button><button class="command-action" type="button" onclick="go('transfers')"><span class="command-icon">↗</span><span><strong>توزيع الترانسفير</strong><small>مراجعة البيك أب والعربيات</small></span></button><button class="command-action" type="button" onclick="go('cashbox')"><span class="command-icon">▣</span><span><strong>الخزنة والتسليم</strong><small>متابعة التسليمات اليومية</small></span></button><button class="command-action" type="button" onclick="go('reports')"><span class="command-icon">▥</span><span><strong>تقارير الإدارة</strong><small>مراجعة الأداء والحسابات</small></span></button></div><div class="grid">${metric('حجوزات التاريخ المختار',dayBookings.length,'حسب فلتر التاريخ')}${metric('إجمالي الركاب',pax,'Adult / Child / Infant')}${metric('التحصيلات',formatMoneyGroups(revByCurrency),'حسب تاريخ الاستلام')}${metric('المصروفات',formatMoneyGroups(expByCurrency),'حسب تاريخ المصروف')}</div>
 <div class="two section"><div class="card"><h3>آخر الحجوزات</h3><div class="tablewrap"><table><thead><tr><th>رقم الحجز</th><th>المكتب</th><th>الفندق</th><th>أعداد A/C/I/COMP</th><th>المركب</th><th>الحالة</th><th>التاريخ</th><th>Pickup</th><th>التحصيل</th><th>WhatsApp</th></tr></thead><tbody>${tableBookings()}</tbody></table></div></div>
 <div class="card"><h3>تنبيهات التشغيل</h3><div class="notice">راجع سعة المراكب قبل اعتماد المانيفست النهائي.</div><p class="muted">• توقيت إبحار موحد لكل المراكب.</p><p class="muted">• لا يتم اعتماد أي تجاوز للرخصة إلا بعد تسجيل موافقة الجهة المختصة.</p></div></div>
-<div class="footnote">تنبيه: الأرقام المعروضة في أول تشغيل بيانات تجريبية للتوضيح ويمكن حذفها أو استبدالها.</div>`}
+<div class="footnote">الأرقام مرتبطة ببيانات النظام وفق التاريخ المحدد، وتُعرض المبالغ منفصلة حسب العملة دون تحويل تلقائي.</div>`}
 if(page==='home'){const dateInput=document.getElementById('homeDashboardDate');if(dateInput)dateInput.onchange=()=>{homeDashboardDate=dateInput.value;render();};}
 if(page==='bookings'){app.innerHTML=`<div class="head"><div><h1>الحجوزات</h1><p>كل حجز يدخل مرة واحدة ويرتبط بالتشغيل والتحصيل والفاتورة.</p></div></div>
 <div class="card"><h3>إضافة حجز</h3><form id="bookingForm"><input type="hidden" name="requestId" value="${crypto.randomUUID()}"><div class="formgrid">
