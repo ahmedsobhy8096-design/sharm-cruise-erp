@@ -521,7 +521,7 @@ function pickupMinutes(value){
  const bookings=(db.bookings||[]).filter(b=>ids.includes(b.dbId));
   const missingPickup=bookings.filter(b=>pickupMinutes(b.pickup_time)===null);
   if(missingPickup.length){toast('لا يمكن حساب توزيع زمني آمن: أكمل وقت البيك أب بصيغة ساعة:دقيقة لكل الحجوزات المختارة');return;}
- if(bookings.length!==ids.length){toast('بعض الحجوزات لم تعد متاحة؛ حدّث الشاشة');return;}
+ if(bookings.length!==ids.length){toast('بعض الحجوزات لم تعد متاحة؛ حدّث الشاشة');return;}if(bookings.some(b=>b.reception_id)){toast('الحجز مرتبط بريسبشن مستقل؛ تم إيقاف التوزيع مؤقتًا حتى يكتمل ربط إحداثيات الريسبشن بمحرك المسارات، منعًا لإرسال العربية إلى مدخل الفندق الخطأ.');return;}
  const hotelById=new Map((db.hotels||[]).map(h=>[h.id,h]));
  if(bookings.some(b=>{const h=hotelById.get(b.hotel_id);return !h||h.geocode_status!=='verified'||h.latitude===null||h.latitude===undefined||h.longitude===null||h.longitude===undefined;})){toast('لازم تعتمد إحداثيات كل الفنادق المختارة الأول');return;}
  const bins=vehicles.map(v=>({vehicle:v,bookings:[],pax:0,lat:0,lon:0,hotelCount:0,hotelIds:new Set(),lastHotel:null,lastPickup:null}));
