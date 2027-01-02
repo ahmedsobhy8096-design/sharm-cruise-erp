@@ -101,5 +101,12 @@ jobs:
           assert "field('COMPLIMENTARY','complimentary','0','number')" in html
           assert "complimentary_count:Number(x.complimentary||0)" in html
           assert "counts.some(n=>!Number.isInteger(n)||n<0)" in html
-          print("Dispatch data, stop-order, return assignments, complimentary booking input, capacity, approval and no-fixed-return-time checks passed")
+          collection_rpc = Path("supabase/migrations/20270102030000_record_collection_atomically_with_invoice_and_booking_links.sql").read_text(encoding="utf-8")
+          assert "create or replace function public.record_collection_atomic" in collection_rpc
+          assert "p_booking_no" in collection_rpc and "p_invoice_no" in collection_rpc
+          assert "for update" in collection_rpc
+          assert "grant execute on function public.record_collection_atomic" in collection_rpc
+          assert "sb.rpc('record_collection_atomic'" in html
+          assert "sb.from('payments').insert" not in html
+          print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
