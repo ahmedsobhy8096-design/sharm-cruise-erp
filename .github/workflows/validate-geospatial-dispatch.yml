@@ -166,5 +166,9 @@ jobs:
           assert "not exists(select 1 from public.invoice_items ii where ii.booking_id=b.id)" in pricing_queue
           assert "db.unbilledPricingQueue" in html
           assert "مراجعة تسعير الحجوزات قبل الفوترة" in html
+          confirmed_only = Path("supabase/migrations/20270102040000_invoice_only_confirmed_bookings_and_flag_pending_review.sql").read_text(encoding="utf-8")
+          assert "b.status='confirmed'" in confirmed_only
+          assert "pending_review" in confirmed_only
+          assert "بانتظار مراجعة/تأكيد الحجز" in html
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
