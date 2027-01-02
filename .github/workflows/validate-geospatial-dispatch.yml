@@ -253,7 +253,9 @@ jobs:
           assert "الحجز موجود بالفعل في مقترح توزيع معلق" in pending_guard
           assert "p.status='suggested'" in pending_guard
           assert "p.algorithm_version='osrm-reception-mixed-v1'" in pending_guard
-          assert "cancelReceptionDispatchRoutePlan" in html\n          assert "function editFleetVehicle(id)" in html\n          vehicle_guard = Path("supabase/migrations/20270102111500_guard_vehicle_dispatch_changes.sql").read_text(encoding="utf-8")
+          assert "cancelReceptionDispatchRoutePlan" in html
+          assert "function editFleetVehicle(id)" in html
+          vehicle_guard = Path("supabase/migrations/20270102111500_guard_vehicle_dispatch_changes.sql").read_text(encoding="utf-8")
           assert "guard_vehicle_dispatch_changes" in vehicle_guard
           assert "status='suggested'" in vehicle_guard
           assert "status in('assigned','picked_up')" in vehicle_guard
