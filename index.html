@@ -655,7 +655,7 @@ function pickupMinutes(value){
   const timingConflicts=routePlans.flatMap(p=>p.timingConflicts.map(c=>({...c,vehicleName:p.vehicleName})));
   dispatchPreview={tripId,marina,hasTimingConflicts:timingConflicts.length>0,routes:routePlans.map(p=>({
    vehicleId:p.vehicleId,bookingIds:p.bookings.map(b=>b.dbId),geometry:p.geometry,distance:p.distance,duration:p.duration,pax:p.pax,capacity:p.capacity,
-   outboundHotelIds:p.ordered.map(x=>x.stop.hotel.hotelId),outboundReceptionIds:p.ordered.map(x=>x.stop.hotel.receptionId),returnGeometry:p.returnGeometry,returnDistance:p.returnDistance,returnDuration:p.returnDuration,returnHotelIds:p.returnStops.map(x=>x.stop.hotel.hotelId),returnReceptionIds:p.returnStops.map(x=>x.stop.hotel.receptionId)
+   outboundHotelIds:[...new Set(p.ordered.map(x=>x.stop.hotel.hotelId))],outboundReceptionIds:[...new Set(p.ordered.map(x=>x.stop.hotel.receptionId).filter(Boolean))],outboundStopKeys:p.ordered.map(x=>x.stop.hotel.id),returnGeometry:p.returnGeometry,returnDistance:p.returnDistance,returnDuration:p.returnDuration,returnHotelIds:[...new Set(p.returnStops.map(x=>x.stop.hotel.hotelId))],returnReceptionIds:[...new Set(p.returnStops.map(x=>x.stop.hotel.receptionId).filter(Boolean))],returnStopKeys:p.returnStops.map(x=>x.stop.hotel.id)
   }))};
   result.innerHTML='<div class="card"><h3>خطوط الترانسفير · وطنية مارينا</h3><div class="notice">نقطة التجمع المقترحة: '+escapeHtml(marina.label||'Watanya Marina, Sharm El Sheikh')+' · '+marina.latitude.toFixed(6)+', '+marina.longitude.toFixed(6)+' · <a href="https://www.openstreetmap.org/?mlat='+marina.latitude+'&mlon='+marina.longitude+'#map=17/'+marina.latitude+'/'+marina.longitude+'" target="_blank" rel="noopener">راجع موقع المارينا على الخريطة</a> · الخط المتصل: فنادق ← المارينا · الخط المتقطع: المارينا ← الفنادق. راجع النقطة قبل الحفظ.</div>'+
   routePlans.map(p=>'<div class="section"><h4>'+escapeHtml(p.vehicleName)+' · '+p.pax+'/'+p.capacity+' راكب</h4><div class="grid"><div class="metric"><div class="label">ذهاب التجميع إلى المارينا</div><strong>'+(p.distance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.duration/60)+' دقيقة تقديريًا</small></div><div class="metric"><div class="label">عودة الركاب للفنادق</div><strong>'+(p.returnDistance/1000).toFixed(1)+' كم</strong><small>'+Math.round(p.returnDuration/60)+' دقيقة تقديريًا</small></div></div><h4>ترتيب التجميع · الفنادق إلى المارينا</h4><ol>'+p.ordered.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+(x.stop.hotel.receptionId?' · استقبال':'')+' · '+x.stop.pax+' راكب · بيك أب '+formatPickup(earliestPickup(x.stop))+(latestPickup(x.stop)>earliestPickup(x.stop)?' – '+formatPickup(latestPickup(x.stop)):'')+'</li>').join('')+'<li><strong>وطنية مارينا · تسليم الركاب للمركب</strong></li></ol><h4>العودة بعد انتهاء الرحلة · من وطنية مارينا إلى فنادق نفس ركاب السيارة</h4><ol><li><strong>وطنية مارينا · بداية خط العودة</strong></li>'+p.returnStops.map(x=>'<li>'+escapeHtml(x.stop.hotel.name)+' · '+x.stop.pax+' راكب</li>').join('')+'</ol></div>').join('')+
@@ -676,9 +676,10 @@ async function saveSuggestedDispatchRoute(){
   const payload=p.routes.map(r=>({
    vehicle_id:r.vehicleId,booking_ids:r.bookingIds,outbound_geometry:r.geometry,outbound_distance_m:r.distance,outbound_duration_s:r.duration,
    passenger_total:r.pax,capacity_snapshot:r.capacity,outbound_hotel_ids:r.outboundHotelIds,return_geometry:r.returnGeometry,return_distance_m:r.returnDistance,
-   return_duration_s:r.returnDuration,return_hotel_ids:r.returnHotelIds
+   return_duration_s:r.returnDuration,return_hotel_ids:r.returnHotelIds,
+   outbound_stop_keys:r.outboundStopKeys,return_stop_keys:r.returnStopKeys
   }));
-  const r=await sb.rpc('create_multi_vehicle_round_trip_dispatch_suggestions',{p_trip_id:p.tripId,p_routes:payload});
+  const r=await sb.rpc('create_reception_aware_multi_vehicle_round_trip_dispatch_suggestions',{p_trip_id:p.tripId,p_routes:payload});
   if(r.error)throw r.error;
   dispatchPreview=null;await refreshRemote();
   toast('تم حفظ مسارات الذهاب والعودة لكل العربيات — مقترحات غير معتمدة');
@@ -690,7 +691,7 @@ async function saveSuggestedDispatchRoute(){
 async function approveDispatchRoutePlan(planId){
  if(!['manager','operations'].includes(currentRole)){toast('اعتماد المسارات متاح للمدير والتشغيل فقط');return;}
  if(!confirm('تأكيد اعتماد مسار الذهاب والعودة لهذه السيارة؟ سيتم تحويل تكليفات الحجوزات إلى حالة مسندة، ولن يتم إرسال رسالة للسائق تلقائيًا.'))return;
- try{const r=await sb.rpc('approve_dispatch_route_plan',{p_plan_id:planId});if(r.error)throw r.error;await refreshRemote();toast('تم اعتماد الذهاب والعودة وإسناد '+(r.data?.assigned_bookings||0)+' حجز');}
+ try{const plan=(db.dispatchRoutePlans||[]).find(x=>x.id===planId);const rpc=plan?.algorithm_version==='osrm-reception-mixed-v1'?'approve_reception_aware_dispatch_route_plan':'approve_dispatch_route_plan';const r=await sb.rpc(rpc,{p_plan_id:planId});if(r.error)throw r.error;await refreshRemote();toast('تم اعتماد الذهاب والعودة وإسناد '+(r.data?.assigned_bookings||0)+' حجز');}
  catch(err){toast('تعذر اعتماد المسار: '+(err.message||err));}
 }
 function escapeHtml(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
