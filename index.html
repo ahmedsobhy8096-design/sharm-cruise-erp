@@ -152,7 +152,7 @@ async function loadRemoteData(){
 }
 async function findOrCreateByName(table,name,extra={}){if(!name?.trim())throw new Error('اكتب الاسم المطلوب');const q=await sb.from(table).select('id,name').ilike('name',name.trim()).limit(1);if(q.error)throw q.error;if(q.data?.[0])return q.data[0];const ins=await sb.from(table).insert({name:name.trim(),...extra}).select('id,name').single();if(ins.error)throw ins.error;return ins.data;}
 const currencyCode=v=>({'جنيه':'EGP','جنيه مصري':'EGP','دولار':'USD','يورو':'EUR','جنيه إسترليني':'GBP','دينار أردني':'JOD',EGP:'EGP',USD:'USD',EUR:'EUR',GBP:'GBP',JOD:'JOD'})[v]||'EGP';
-async function findOrCreateClient(name,phone,hotelId){const clean=String(name||'').trim();if(!clean)throw new Error('اكتب اسم العميل');const q=await sb.from('clients').select('id').eq('full_name',clean).eq('phone',phone||'').limit(1);if(q.error)throw q.error;if(q.data?.[0])return q.data[0];const r=await sb.from('clients').insert({full_name:clean,phone:phone||null,hotel_id:hotelId||null}).select('id').single();if(r.error)throw r.error;return r.data;}
+async function findOrCreateClient(name,phone,hotelId){const clean=String(name||'').trim();if(!clean)return null;const q=await sb.from('clients').select('id').eq('full_name',clean).eq('phone',phone||'').limit(1);if(q.error)throw q.error;if(q.data?.[0])return q.data[0];const r=await sb.from('clients').insert({full_name:clean,phone:phone||null,hotel_id:hotelId||null}).select('id').single();if(r.error)throw r.error;return r.data;}
 async function refreshRemote(){await loadRemoteData();render();}
 
 const seed={bookings:[
@@ -374,7 +374,7 @@ function wireRemoteForms(){
     if(result.error)throw result.error;
     await refreshRemote();toast('تم تسجيل سند التحصيل رقم '+result.data);
    }catch(err){toast('تعذر تسجيل التحصيل: '+(err.message||err));}
-   finally{if(c.isConnected){delete c.dataset.submitting;if(btn){btn.disabled=false;btn.textContent='تسجيل التحصيل';}}}
+   finally{if(collectionForm.isConnected){delete collectionForm.dataset.submitting;if(btn){btn.disabled=false;btn.textContent='تسجيل التحصيل';}}}
   };
  const vf=document.getElementById('fleetVehicleForm');
  if(vf)vf.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('إدارة الأسطول متاحة للمدير فقط');return;}const x=Object.fromEntries(new FormData(vf));const capacity=Number(x.capacity);if(!Number.isInteger(capacity)||capacity<1||capacity>100){toast('سعة العربية لازم تكون من 1 إلى 100 راكب');return;}try{const company=await findOrCreateByName('transfer_companies',x.company);const dup=await sb.from('vehicles').select('id').eq('company_id',company.id).ilike('vehicle_name',x.vehicle).maybeSingle();if(dup.error)throw dup.error;if(dup.data)throw new Error('العربية دي مسجلة بالفعل لنفس الشركة');const r=await sb.from('vehicles').insert({company_id:company.id,vehicle_name:x.vehicle.trim(),plate_number:x.plate.trim()||null,capacity,driver_name:x.driver.trim()||null,driver_phone:x.phone.trim()||null,notes:x.notes.trim()||null,is_active:true}).select('id').single();if(r.error)throw r.error;await refreshRemote();toast('تمت إضافة العربية للأسطول');}catch(err){toast('تعذرت إضافة العربية: '+(err.message||err));}};
