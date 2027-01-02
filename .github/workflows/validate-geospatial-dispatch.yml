@@ -130,6 +130,10 @@ jobs:
           assert "cash_after_recorded_cash_expenses" in reconciliation
           assert "payment_method" in reconciliation
           assert "paymentMethod" in html
+          assert "tripId" in html
+          assert "trip_id:x.tripId||null" in html
+          assert "تكلفة التشغيل حسب الرحلة" in html
+          assert "operational_expenses_trip_date_currency_idx" in reconciliation
           assert "مصروفات اليوم" in html
           assert "timezone('Africa/Cairo'" in reconciliation
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
