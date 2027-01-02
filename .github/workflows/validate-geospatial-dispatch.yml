@@ -108,5 +108,10 @@ jobs:
           assert "grant execute on function public.record_collection_atomic" in collection_rpc
           assert "sb.rpc('record_collection_atomic'" in html
           assert "sb.from('payments').insert" not in html
+          invoice_guard = Path("supabase/migrations/20270102031000_protect_invoice_booking_uniqueness_and_overpayment.sql").read_text(encoding="utf-8")
+          assert "invoice_items_one_invoice_per_booking" in invoice_guard
+          assert "p_amount > v_balance" in invoice_guard
+          assert "v_invoice_status='cancelled'" in invoice_guard
+          assert "value=\"JOD\">دينار أردني" in html
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
