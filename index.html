@@ -411,8 +411,35 @@ function initDispatchMap(hotels){
  if(!window.L){el.innerHTML='<div class="empty">تعذر تحميل مكتبة الخريطة. حدّث الصفحة مع اتصال بالإنترنت.</div>';return;}
  const map=L.map(el,{scrollWheelZoom:false}).setView([27.9158,34.3300],11);dispatchMapInstance=map;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
- const pts=[];hotels.forEach(h=>{const lat=Number(h.latitude),lng=Number(h.longitude);if(Number.isFinite(lat)&&Number.isFinite(lng)){L.marker([lat,lng]).addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة')+'<br>'+escapeHtml(h.geocode_status==='verified'?'موقع معتمد':'موقع يحتاج مراجعة'));pts.push([lat,lng]);}});
+ const pts=[];
+ (hotels||[]).forEach(h=>{
+  const lat=Number(h.latitude),lng=Number(h.longitude);
+  if(Number.isFinite(lat)&&Number.isFinite(lng)&&h.latitude!==null&&h.longitude!==null){
+   L.circleMarker([lat,lng],{radius:6,color:h.geocode_status==='verified'?'#168b78':'#b58a35',fillOpacity:.75})
+    .addTo(map).bindPopup('<b>'+escapeHtml(h.name)+'</b><br>'+escapeHtml(h.areas?.name||'منطقة غير محددة')+'<br>'+escapeHtml(h.geocode_status==='verified'?'موقع معتمد':'موقع يحتاج مراجعة'));
+   pts.push([lat,lng]);
+  }
+ });
+ (db.hotelReceptions||[]).filter(r=>r.is_active&&r.latitude!==null&&r.longitude!==null).forEach(r=>{
+  const lat=Number(r.latitude),lng=Number(r.longitude);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+  const hotel=(hotels||[]).find(h=>h.id===r.hotel_id);
+  const marker=L.circleMarker([lat,lng],{radius:8,color:r.geocode_status==='verified'?'#6d50c7':'#c17b31',weight:3,fillOpacity:.9}).addTo(map);
+  marker.bindPopup('<b>استقبال: '+escapeHtml(r.name)+'</b><br>'+escapeHtml(hotel?.name||'فندق غير محدد')+'<br>'+escapeHtml(r.geocode_status==='verified'?'نقطة استقبال معتمدة':'نقطة استقبال غير معتمدة'));
+  marker.on('click',()=>{const form=document.getElementById('receptionGeoForm');if(form){form.elements.receptionId.value=r.id;form.elements.latitude.value=lat.toFixed(6);form.elements.longitude.value=lng.toFixed(6);form.elements.source.value=r.geocode_source||'OpenStreetMap · نقطة محفوظة';form.elements.mapNotes.value=r.map_notes||'راجع مدخل الاستقبال قبل الاعتماد.';}});
+  pts.push([lat,lng]);
+ });
  map.on('click',event=>{
+  const receptionForm=document.getElementById('receptionGeoForm');
+  if(receptionForm&&receptionForm.elements.receptionId.value){
+   receptionForm.elements.latitude.value=event.latlng.lat.toFixed(6);
+   receptionForm.elements.longitude.value=event.latlng.lng.toFixed(6);
+   receptionForm.elements.source.value='OpenStreetMap · اختيار يدوي من الخريطة';
+   receptionForm.elements.mapNotes.value='نقطة اختارها المستخدم بالنقر على الخريطة — تحقق من مدخل الاستقبال وإمكانية وصول السيارات قبل الاعتماد.';
+   receptionForm.scrollIntoView({behavior:'smooth',block:'center'});
+   toast('اتحملت إحداثيات الاستقبال للمراجعة فقط؛ لم يتم اعتمادها');
+   return;
+  }
   const form=document.getElementById('hotelGeoForm');
   if(!form)return;
   form.elements.latitude.value=event.latlng.lat.toFixed(6);
