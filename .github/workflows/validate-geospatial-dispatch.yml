@@ -69,5 +69,9 @@ jobs:
           assert "الحفظ متوقف" in html
           assert "direction='return'" in return_capacity
           assert "ترتيب تكليفات الذهاب غير مطابق للمسار المحفوظ" in Path("supabase/migrations/20270102020000_validate_outbound_transfer_stop_sequence.sql").read_text(encoding="utf-8")
+          approval = Path("supabase/migrations/20270102020500_validate_dispatch_booking_snapshot_and_audit_approval.sql").read_text(encoding="utf-8")
+          assert "t.pickup_time is distinct from b.pickup_time" in approval
+          assert "t.passenger_count<>(b.adults+b.children+b.infants+coalesce(b.complimentary_count,0))" in approval
+          assert "approve_round_trip" in approval
           print("Dispatch data, stop-order, return assignments, complimentary capacity, approval and no-fixed-return-time checks passed")
           PY
