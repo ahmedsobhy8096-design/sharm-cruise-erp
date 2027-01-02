@@ -56,6 +56,8 @@ jobs:
           Path("/tmp/sharm-cruise-app.js").write_text(html[start + len("<script>"):end], encoding="utf-8")
           PY
           node --check /tmp/sharm-cruise-app.js
+      - name: Test dispatch capacity allocation
+        run: node tests/dispatch-allocation.test.js
       - name: Validate PostgreSQL schema and WhatsApp migration
         env:
           PGPASSWORD: postgres
