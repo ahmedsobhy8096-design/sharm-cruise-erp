@@ -23,7 +23,7 @@ The dispatcher now:
 - The active-assignment uniqueness guard is direction-aware, so one booking may have one outbound and one return row on the same vehicle without permitting duplicate rows for the same direction.
 
 ## Current data readiness
-At the latest check, the primary database contained 14 hotel records, all with `geocode_status='pending'`, and zero active vehicles. No live route-save or approval test can be run until verified hotel coordinates and at least one active vehicle with a recorded capacity are available. This is a data-readiness limitation, not a reason to invent locations or fleet records.
+At the latest live database check (2027-01-02), the primary database contained 152 hotel records, 15 with coordinates, zero with `geocode_status='verified'`, and zero vehicle records. It also contained 10 offices, 2 trips, zero bookings, zero transfers, zero payments, and 2 operational expense records. No live route-save or approval test can be run until hotel coordinates are reviewed and verified and at least one real vehicle with a recorded capacity is entered. Do not create sample operational records to make the test appear complete. This is a data-readiness limitation, not a reason to invent locations or fleet records.
 
 ## Mapping and routing providers
 - OpenStreetMap tiles and Leaflet provide the map display.
@@ -36,7 +36,7 @@ The geospatial implementation has been ported to `feature/geospatial-transfer-di
 
 ## Remaining verification
 1. Reconcile the feature branch with main without losing the latest booking, finance, security and fleet changes.
-2. Re-run the repository validation workflow after the latest candidate-map link correction. The first run caught a JavaScript quoting error in that link; the source was corrected, but a successful rerun has not yet been observed. Confirm validation before any merge.
+2. Re-run the repository validation workflow after the latest candidate-map link correction. The latest observed validation run for the integrated feature branch completed successfully (GitHub Actions run 53237436453). This confirms the checks in that workflow only; it does not replace live end-to-end scenario testing.
 3. Search hotel candidates and manually verify each hotel on a map; do not automatically promote Photon matches to verified.
 4. Add the user's actual vehicles and capacities; do not create sample vehicles in production.
 5. Run an end-to-end route preview and save test with real confirmed bookings and verified hotel locations.
