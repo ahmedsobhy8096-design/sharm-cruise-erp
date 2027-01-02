@@ -73,5 +73,8 @@ jobs:
           assert "t.pickup_time is distinct from b.pickup_time" in approval
           assert "t.passenger_count<>(b.adults+b.children+b.infants+coalesce(b.complimentary_count,0))" in approval
           assert "approve_round_trip" in approval
+          audit_dispatch = Path("supabase/migrations/20270102021000_audit_dispatch_route_plan_changes.sql").read_text(encoding="utf-8")
+          assert "after insert or update or delete on public.dispatch_route_plans" in audit_dispatch
+          assert "execute function public.write_audit_log()" in audit_dispatch
           print("Dispatch data, stop-order, return assignments, complimentary capacity, approval and no-fixed-return-time checks passed")
           PY
