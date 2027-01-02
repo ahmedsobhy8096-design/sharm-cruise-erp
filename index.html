@@ -285,6 +285,26 @@ function wireRemoteForms(){
  };
  const c=document.getElementById('collectionForm');
  if(c)c.onsubmit=async e=>{e.preventDefault();if(!['manager','accounts'].includes(currentRole)){toast('تسجيل التحصيل متاح للحسابات والمدير');return;}if(c.dataset.submitting==='1')return;const x=Object.fromEntries(new FormData(c));const amount=Number(x.amount);if(!Number.isFinite(amount)||amount<=0){toast('مبلغ التحصيل لازم يكون أكبر من صفر');return;}c.dataset.submitting='1';const submit=c.querySelector('button[type=submit],button:not([type])');if(submit){submit.disabled=true;submit.textContent='جارٍ تسجيل السند...';}try{const office=await findOrCreateByName('offices',x.office);const res=await sb.rpc('record_collection_atomic',{p_office_id:office.id,p_amount:amount,p_currency:currencyCode(x.currency),p_payment_method:x.method||null,p_invoice_no:x.invoice||null,p_booking_no:x.booking||null,p_notes:[x.purpose].filter(Boolean).join(' · ')});if(res.error)throw res.error;await refreshRemote();toast('تم تسجيل سند التحصيل رقم '+res.data);}catch(err){toast('تعذر تسجيل التحصيل: '+(err.message||err));if(c.isConnected){delete c.dataset.submitting;if(submit){submit.disabled=false;submit.textContent='تسجيل التحصيل';}}}};
+ const inv=document.getElementById('invoiceForm');
+ if(inv)inv.onsubmit=async e=>{
+  e.preventDefault();
+  if(!['manager','accounts'].includes(currentRole)){toast('إنشاء الفواتير متاح للمدير والحسابات فقط');return;}
+  if(inv.dataset.submitting==='1')return;
+  const x=Object.fromEntries(new FormData(inv));
+  if(!x.officeId||!x.currency){toast('اختر المكتب والعملة');return;}
+  inv.dataset.submitting='1';const submit=inv.querySelector('button[type=submit],button:not([type])');
+  if(submit){submit.disabled=true;submit.textContent='جارٍ تجميع الحجوزات وإصدار الفاتورة...';}
+  try{
+   const result=await sb.rpc('create_office_invoice_atomic',{p_office_id:x.officeId,p_currency:currencyCode(x.currency),p_notes:x.notes||null});
+   if(result.error)throw result.error;
+   const row=Array.isArray(result.data)?result.data[0]:result.data;
+   await refreshRemote();
+   toast('تم إصدار INV-'+row.invoice_no+' · '+row.item_count+' حجز · '+money(row.total_amount)+' '+x.currency);
+  }catch(err){
+   toast('تعذر إصدار الفاتورة: '+(err.message||err));
+   if(inv.isConnected){delete inv.dataset.submitting;if(submit){submit.disabled=false;submit.textContent='إنشاء الفاتورة';}}
+  }
+ };
  const vf=document.getElementById('fleetVehicleForm');
  if(vf)vf.onsubmit=async e=>{e.preventDefault();if(currentRole!=='manager'){toast('إدارة الأسطول متاحة للمدير فقط');return;}const x=Object.fromEntries(new FormData(vf));const capacity=Number(x.capacity);if(!Number.isInteger(capacity)||capacity<1||capacity>100){toast('سعة العربية لازم تكون من 1 إلى 100 راكب');return;}try{const company=await findOrCreateByName('transfer_companies',x.company);const dup=await sb.from('vehicles').select('id').eq('company_id',company.id).ilike('vehicle_name',x.vehicle).maybeSingle();if(dup.error)throw dup.error;if(dup.data)throw new Error('العربية دي مسجلة بالفعل لنفس الشركة');const r=await sb.from('vehicles').insert({company_id:company.id,vehicle_name:x.vehicle.trim(),plate_number:x.plate.trim()||null,capacity,driver_name:x.driver.trim()||null,driver_phone:x.phone.trim()||null,notes:x.notes.trim()||null,is_active:true}).select('id').single();if(r.error)throw r.error;await refreshRemote();toast('تمت إضافة العربية للأسطول');}catch(err){toast('تعذرت إضافة العربية: '+(err.message||err));}};
  const geoForm=document.getElementById('hotelGeoForm');
