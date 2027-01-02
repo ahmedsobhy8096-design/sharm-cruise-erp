@@ -89,7 +89,7 @@ jobs:
           multi_vehicle_fix = Path("supabase/migrations/20270102024000_fix_multi_vehicle_dispatch_transfer_lookup.sql").read_text(encoding="utf-8")
           assert "t.status=''planned''" in multi_vehicle_fix
           assert "t.route_plan_id is null" in multi_vehicle_fix
-          assert "t.created_at" not in multi_vehicle_fix
+          assert "'where t.trip_id=p_trip_id and t.booking_id=v_booking.id and t.status=''planned'' and t.route_plan_id is null and t.direction in (''outbound'',''round_trip'') order by t.id desc limit 1 for update'" in multi_vehicle_fix
           return_approval_fix = Path("supabase/migrations/20270102025000_approve_only_current_suggested_return_plan.sql").read_text(encoding="utf-8")
           assert "and status=''suggested''" in return_approval_fix
           assert "set status=''cancelled''" in single_route
