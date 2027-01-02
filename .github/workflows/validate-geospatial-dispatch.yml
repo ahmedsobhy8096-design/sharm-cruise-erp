@@ -145,5 +145,14 @@ jobs:
           assert "unpriced_pax" in margin_guard
           assert "غير مكتمل التسعير" in html
           assert "db.tripProfitability" in html
+          invoice_rpc = Path("supabase/migrations/20270102037000_create_office_invoice_atomic_from_unbilled_bookings.sql").read_text(encoding="utf-8")
+          assert "create_office_invoice_atomic" in invoice_rpc
+          assert "not exists(select 1 from public.invoice_items ii where ii.booking_id=b.id)" in invoice_rpc
+          assert "for update" in invoice_rpc
+          assert "b.unit_price<=0" in invoice_rpc
+          assert "photo_juice_fee" in invoice_rpc
+          assert "grant execute on function public.create_office_invoice_atomic" in invoice_rpc
+          assert "sb.rpc('create_office_invoice_atomic'" in html
+          assert "invoiceForm" in html
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
