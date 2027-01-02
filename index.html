@@ -669,7 +669,6 @@ async function saveSuggestedDispatchRoute(){
  if(currentRole!=='manager'&&currentRole!=='operations'){toast('حفظ مقترحات التوزيع متاح للمدير والتشغيل فقط');return;}
  if(!dispatchPreview?.routes?.length){toast('احسب التوزيع الأول');return;}
  if(dispatchPreview.hasTimingConflicts){toast('الحفظ متوقف بسبب تعارض مواعيد البيك أب مع زمن الطريق التقديري');return;}
- if(dispatchPreview.routes.some(r=>r.outboundReceptionIds?.some(Boolean))){toast('المعاينة الجغرافية للريسبشن جاهزة، لكن الحفظ والاعتماد متوقفان لحين ترقية دوال قاعدة البيانات لتخزين محطات الاستقبال والتحقق منها. لم يتم إنشاء أي تكليف.');return;}
  const p=dispatchPreview,btn=document.getElementById('saveSuggestedRoute');
  if(btn){btn.disabled=true;btn.textContent='جارٍ حفظ الذهاب والعودة...';}
  try{
