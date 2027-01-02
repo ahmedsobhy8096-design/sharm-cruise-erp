@@ -184,6 +184,21 @@ jobs:
           assert "old.status in ('confirmed','closed')" in cash_guard_fix
           assert "old.status in ('confirmed','closed')\\n      and new.status" not in cash_guard_fix
           assert "officeLookup=await sb.from('offices').select('id,name').ilike('name',officeName).limit(2)" in html
+          handoff_migration = Path("supabase/migrations/20270102050000_add_external_boat_handoffs_and_rls.sql").read_text(encoding="utf-8")
+          capacity_migration = Path("supabase/migrations/20270102051000_count_complimentary_in_boat_capacity.sql").read_text(encoding="utf-8")
+          assert "external_boat_handoffs" in handoff_migration
+          assert "enable row level security" in handoff_migration.lower()
+          assert "approve_external_boat_handoff" in handoff_migration
+          assert "external_boat_companies_staff_read" in handoff_migration
+          assert "requestExternalBoatHandoff" in html
+          assert "approveExternalBoatHandoff" in html
+          assert "external_boat_handoffs" in html
+          assert "order('dispatch_priority',{ascending:true,nullsFirst:false})" in html
+          assert "requestedPax" in html and "used+requestedPax<=candidate.capacity" in html
+          assert "تلقائي حسب الأولوية والسعة المتبقية" in html
+          assert "complimentary_count" in capacity_migration
+          assert "v_incoming_pax" in capacity_migration
+          print("Boat priority allocation, external handoff approval, RLS, and complimentary capacity checks passed")
           print("Cash handover audit protections and safe trigger scope checks passed")
           print("Dispatch data, stop-order, return assignments, complimentary booking input, atomic collections, capacity, approval and no-fixed-return-time checks passed")
           PY
