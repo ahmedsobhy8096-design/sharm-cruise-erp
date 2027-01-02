@@ -357,14 +357,13 @@ function wireRemoteForms(){
    const collectionAmount=Number(x.collectionAmount||0);const result=await sb.rpc('create_booking_atomic',{p:{trip_date:x.date,boat_id:boat.id,office_id:office.id,hotel_id:hotel.id,client_id:client.id,client_name:x.clientName||null,client_phone:x.phone||null,adults:Number(x.adult||0),children:Number(x.child||0),infants:Number(x.infant||0),pickup_time:x.pickupTime||null,currency:currencyCode(x.priceCurrency||'EGP'),unit_price:Number(x.price||0),pay_amount:x.collectionCurrency?collectionAmount:0,pay_currency:x.collectionCurrency||null,customer_language:x.language||'en'}});if(result.error)throw result.error;await refreshRemote();toast('تم حفظ الحجز وربطه بالترانسفير والتحصيل في عملية واحدة · SC-'+result.data);
   }catch(err){toast('تعذر حفظ الحجز: '+(err.message||err));if(f.isConnected){delete f.dataset.submitting;const btn=f.querySelector('button[type=submit],button:not([type])');if(btn){btn.disabled=false;btn.textContent='حفظ الحجز';}}}
  };
- const c=document.getElementById('collectionForm');
-  const c=document.getElementById('collectionForm');
-  if(c)c.onsubmit=async e=>{
+ const collectionForm=document.getElementById('collectionForm');
+  if(collectionForm)collectionForm.onsubmit=async e=>{
    e.preventDefault();if(!['manager','accounts'].includes(currentRole)){toast('تسجيل التحصيل متاح للحسابات والمدير');return;}
-   if(c.dataset.submitting==='1')return;
-   const x=Object.fromEntries(new FormData(c)),amount=Number(x.amount);
+   if(collectionForm.dataset.submitting==='1')return;
+   const x=Object.fromEntries(new FormData(collectionForm)),amount=Number(x.amount);
    if(!Number.isFinite(amount)||amount<=0){toast('قيمة التحصيل لازم تكون أكبر من صفر');return;}
-   c.dataset.submitting='1';const btn=c.querySelector('button[type=submit],button:not([type])');if(btn){btn.disabled=true;btn.textContent='جارٍ تسجيل السند...';}
+   collectionForm.dataset.submitting='1';const btn=collectionForm.querySelector('button[type=submit],button:not([type])');if(btn){btn.disabled=true;btn.textContent='جارٍ تسجيل السند...';}
    try{
     const office=await findOrCreateByName('offices',x.office);
     const result=await sb.rpc('record_collection_atomic',{
